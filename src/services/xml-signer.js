@@ -4,7 +4,7 @@
  * Реализует требования раздела 4 спецификации ЭЛН МО v 2.0
  */
 
-import { signXml } from '@/lib/cryptopro-wrapper'
+import { signXml, verifyXmlSignature } from '@/lib/cryptopro-wrapper'
 
 /**
  * Подписывает XML документ через crypto-pro-cadesplugin
@@ -33,14 +33,22 @@ export async function signXML(xmlString, certificate, options = {}) {
 }
 
 /**
- * Проверяет подпись XML документа
- * ВАЖНО: crypto-pro-cadesplugin не предоставляет метод проверки подписи
- * Эта функция оставлена для совместимости, но требует нативного доступа к плагину
+ * Проверяет подпись XML документа через CryptoPro плагин
  * @param {string} signedXMLString - Подписанный XML документ
- * @returns {Promise<Object>} - Результат проверки
+ * @returns {Promise<Object>} - Результат проверки с информацией о подписях
  */
 export async function verifyXMLSignature(signedXMLString) {
-  throw new Error('Проверка подписи XML не поддерживается через crypto-pro-cadesplugin. Используйте нативный доступ к плагину для этой операции.')
+  try {
+    if (!signedXMLString || typeof signedXMLString !== 'string') {
+      throw new Error('Необходимо указать подписанный XML документ')
+    }
+
+    const result = await verifyXmlSignature(signedXMLString)
+    return result
+  } catch (error) {
+    console.error('Ошибка проверки подписи XML:', error)
+    throw new Error(`Не удалось проверить подпись XML: ${error.message}`)
+  }
 }
 
 /**

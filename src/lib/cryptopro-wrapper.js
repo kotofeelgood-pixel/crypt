@@ -511,6 +511,143 @@ export async function signBase64(thumbprint, base64Data, type = 0) {
   }
 }
 
+/**
+ * Проверяет подпись XML документа через CryptoPro плагин
+ * @param {string} signedXMLString - Подписанный XML документ
+ * @returns {Promise<Object>} - Результат проверки с информацией о подписях
+ */
+export async function verifyXmlSignature(signedXMLString) {
+  try {
+    if (!window.cadesplugin || typeof window.cadesplugin.CreateObjectAsync !== 'function') {
+      throw new Error('CryptoPro плагин не доступен для проверки подписи')
+    }
+
+    // Парсим XML для извлечения информации о подписях
+    const parser = new DOMParser()
+    const xmlDoc = parser.parseFromString(signedXMLString, 'text/xml')
+    
+    // Проверяем ошибки парсинга
+    const parseError = xmlDoc.querySelector('parsererror')
+    if (parseError) {
+      throw new Error('Ошибка парсинга XML: ' + parseError.textContent)
+    }
+
+    // Находим все элементы Signature (пробуем разные пространства имен)
+    let signatures = xmlDoc.getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'Signature')
+    
+    // Если не найдено, пробуем без пространства имен
+    if (signatures.length === 0) {
+      signatures = xmlDoc.getElementsByTagName('Signature')
+    }
+    
+    if (signatures.length === 0) {
+      return {
+        isValid: false,
+        signatures: [],
+        totalSignatures: 0,
+        error: 'В документе не найдено подписей'
+      }
+    }
+
+    const signatureResults = []
+    let allValid = true
+
+    // Проверяем каждую подпись
+    for (let i = 0; i < signatures.length; i++) {
+      const signatureElement = signatures[i]
+      
+      try {
+        // Извлекаем информацию о сертификате из подписи
+        let x509Certificate = signatureElement.getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'X509Certificate')
+        if (x509Certificate.length === 0) {
+          x509Certificate = signatureElement.getElementsByTagName('X509Certificate')
+        }
+        
+        let subjectName = 'Неизвестно'
+        let issuerName = 'Неизвестно'
+        let thumbprint = null
+        let isValid = false
+
+        // Пытаемся проверить подпись через CryptoPro
+        try {
+          const signedXmlObj = await window.cadesplugin.CreateObjectAsync('CAdESCOM.SignedXML')
+          
+          // Устанавливаем XML документ
+          signedXmlObj.Content = signedXMLString
+          
+          // Проверяем подпись
+          isValid = await signedXmlObj.Verify()
+          
+          // Извлекаем информацию о сертификате
+          try {
+            const signers = signedXmlObj.Signers
+            if (signers && signers.Count > 0) {
+              const signer = signers.Item(1)
+              const cert = signer.Certificate
+              
+              if (cert) {
+                subjectName = await cert.SubjectName || 'Неизвестно'
+                issuerName = await cert.IssuerName || 'Неизвестно'
+                thumbprint = await cert.Thumbprint || null
+              }
+            }
+          } catch (certErr) {
+            console.warn('Не удалось извлечь информацию о сертификате из SignedXML:', certErr)
+          }
+        } catch (verifyErr) {
+          console.warn('Ошибка проверки через CAdESCOM.SignedXML:', verifyErr)
+          // Если проверка через SignedXML не удалась, пытаемся извлечь информацию из XML
+          isValid = false
+        }
+
+        // Если не удалось получить информацию через SignedXML, извлекаем из XML
+        if (subjectName === 'Неизвестно' && x509Certificate.length > 0) {
+          try {
+            // Пытаемся найти информацию о владельце в других элементах подписи
+            const keyInfo = signatureElement.getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'KeyInfo')
+            if (keyInfo.length > 0) {
+              // Можно попробовать декодировать сертификат, но это сложно
+              subjectName = 'Сертификат найден в подписи'
+            }
+          } catch (e) {
+            // Игнорируем
+          }
+        }
+
+        signatureResults.push({
+          index: i + 1,
+          isValid: isValid,
+          subjectName: subjectName,
+          issuerName: issuerName,
+          thumbprint: thumbprint
+        })
+
+        if (!isValid) {
+          allValid = false
+        }
+      } catch (sigErr) {
+        console.error(`Ошибка проверки подписи ${i + 1}:`, sigErr)
+        signatureResults.push({
+          index: i + 1,
+          isValid: false,
+          subjectName: 'Неизвестно',
+          error: sigErr.message || 'Ошибка проверки подписи'
+        })
+        allValid = false
+      }
+    }
+
+    return {
+      isValid: allValid,
+      signatures: signatureResults,
+      totalSignatures: signatures.length
+    }
+  } catch (error) {
+    console.error('Ошибка проверки подписи XML:', error)
+    throw new Error(`Не удалось проверить подпись XML: ${error.message}`)
+  }
+}
+
 export default {
   checkPluginAvailable,
   getPluginInfo,
@@ -518,5 +655,6 @@ export default {
   getCert,
   getCurrentCadesCert,
   signXml,
-  signBase64
+  signBase64,
+  verifyXmlSignature
 }

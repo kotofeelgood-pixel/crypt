@@ -125,7 +125,7 @@
 
 
       <!-- Результат -->
-      <div v-if="result" class="card result">
+      <div v-if="result && xmlInput" class="card result">
         <div class="card-header">
           <h2>Результат</h2>
           <div class="result-actions">
@@ -211,6 +211,13 @@ watch(certificates, (newCerts) => {
   }
 }, { immediate: true })
 
+watch(xmlInput, (newValue) => {
+  // Очищаем результат при очистке поля XML
+  if (!newValue || newValue.trim() === '') {
+    result.value = ''
+  }
+})
+
 const onCertificateChange = () => {
   if (certificates.value[selectedCertIndex.value]) {
     selectCertificate(certificates.value[selectedCertIndex.value])
@@ -238,11 +245,37 @@ const handleSignXAdES = async () => {
 const handleVerify = async () => {
   try {
     const verificationResult = await verifyXMLSignature(xmlInput.value)
-    if (verificationResult.isValid) {
-      result.value = `Подпись действительна.\nПодписанты:\n${verificationResult.signatures.map(s => `- ${s.subjectName}`).join('\n')}`
-    } else {
-      result.value = 'Подпись недействительна'
+    
+    if (verificationResult.error) {
+      result.value = `Ошибка: ${verificationResult.error}`
+      return
     }
+
+    if (verificationResult.totalSignatures === 0) {
+      result.value = 'В документе не найдено подписей'
+      return
+    }
+
+    let resultText = `Найдено подписей: ${verificationResult.totalSignatures}\n`
+    resultText += `Общий результат: ${verificationResult.isValid ? '✓ Все подписи действительны' : '✗ Обнаружены недействительные подписи'}\n\n`
+
+    verificationResult.signatures.forEach((sig, index) => {
+      resultText += `Подпись ${sig.index}:\n`
+      resultText += `  Статус: ${sig.isValid ? '✓ Действительна' : '✗ Недействительна'}\n`
+      resultText += `  Владелец: ${sig.subjectName}\n`
+      if (sig.issuerName && sig.issuerName !== 'Неизвестно') {
+        resultText += `  Издатель: ${sig.issuerName}\n`
+      }
+      if (sig.thumbprint) {
+        resultText += `  Отпечаток: ${sig.thumbprint}\n`
+      }
+      if (sig.error) {
+        resultText += `  Ошибка: ${sig.error}\n`
+      }
+      resultText += '\n'
+    })
+
+    result.value = resultText.trim()
   } catch (err) {
     console.error('Ошибка проверки:', err)
     result.value = `Ошибка проверки подписи: ${err.message}`

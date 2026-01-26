@@ -60,16 +60,27 @@ export async function verifyXMLSignature(signedXMLString) {
  */
 export async function signXMLWithXAdES(xmlString, certificate, options = {}) {
   try {
+    console.log('signXMLWithXAdES вызван')
+    
+    if (!xmlString || xmlString.trim() === '') {
+      throw new Error('XML документ пустой')
+    }
+    
     if (!certificate || !certificate.thumbprint) {
       throw new Error('Необходимо указать сертификат с thumbprint')
     }
 
+    console.log('Подписание XAdES с thumbprint:', certificate.thumbprint)
+    
     // Используем XAdES формат (signatureType = 1)
     const signedXMLString = await signXml(certificate.thumbprint, xmlString, 1)
+    
+    console.log('XAdES подписание завершено успешно')
 
     return signedXMLString
   } catch (error) {
     console.error('Ошибка подписания XML с XAdES:', error)
+    console.error('Стек ошибки:', error.stack)
     throw new Error(`Не удалось подписать XML с XAdES: ${error.message}`)
   }
 }

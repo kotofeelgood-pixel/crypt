@@ -5,7 +5,7 @@
       :is-plugin-available="isPluginAvailable"
       :is-loading="isLoading"
       :can-sign="canSign"
-      :can-verify="!!xmlInput"
+      :can-verify="true"
       :can-encrypt="canEncrypt"
       :can-decrypt="!!xmlInput"
       :can-sign-and-encrypt="canSignAndEncrypt"
@@ -154,6 +154,97 @@
 
     <!-- Футер -->
     <AppFooter />
+
+    <!-- Модальное окно для проверки подписи -->
+    <div v-if="showVerifyModal" class="modal-overlay" @click.self="closeVerifyModal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>Проверка подписи XML</h2>
+          <button class="modal-close" @click="closeVerifyModal">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-section">
+            <label class="modal-label">XML документ для проверки:</label>
+            <textarea
+              v-model="verifyXmlInput"
+              placeholder="Вставьте подписанный XML документ..."
+              class="modal-textarea"
+              rows="8"
+            ></textarea>
+            <div class="char-count" v-if="verifyXmlInput">
+              {{ verifyXmlInput.length }} символов
+            </div>
+          </div>
+
+          <div v-if="verifyResult" class="modal-section">
+            <label class="modal-label">Результат проверки:</label>
+            <div class="verify-result">
+              <div v-if="verifyResult.error" class="verify-error">
+                <strong>Ошибка:</strong> {{ verifyResult.error }}
+              </div>
+              <div v-else>
+                <div class="verify-summary">
+                  <div class="verify-summary-item">
+                    <span class="verify-label">Найдено подписей:</span>
+                    <span class="verify-value">{{ verifyResult.totalSignatures || 0 }}</span>
+                  </div>
+                  <div class="verify-summary-item">
+                    <span class="verify-label">Общий результат:</span>
+                    <span :class="verifyResult.isValid ? 'verify-success' : 'verify-error'">
+                      {{ verifyResult.isValid ? '✓ Все подписи действительны' : '✗ Обнаружены недействительные подписи' }}
+                    </span>
+                  </div>
+                </div>
+
+                <div v-if="verifyResult.signatures && verifyResult.signatures.length > 0" class="verify-signatures">
+                  <div 
+                    v-for="(sig, index) in verifyResult.signatures" 
+                    :key="index" 
+                    class="verify-signature-item"
+                  >
+                    <h3>Подпись {{ sig.index }}</h3>
+                    <div class="signature-details">
+                      <div class="signature-detail">
+                        <span class="detail-label">Статус:</span>
+                        <span :class="sig.isValid ? 'verify-success' : 'verify-error'">
+                          {{ sig.isValid ? '✓ Действительна' : '✗ Недействительна' }}
+                        </span>
+                      </div>
+                      <div class="signature-detail">
+                        <span class="detail-label">Владелец:</span>
+                        <span class="detail-value">{{ sig.subjectName }}</span>
+                      </div>
+                      <div v-if="sig.issuerName && sig.issuerName !== 'Неизвестно'" class="signature-detail">
+                        <span class="detail-label">Издатель:</span>
+                        <span class="detail-value">{{ sig.issuerName }}</span>
+                      </div>
+                      <div v-if="sig.thumbprint" class="signature-detail">
+                        <span class="detail-label">Отпечаток:</span>
+                        <span class="detail-value signature-thumbprint">{{ sig.thumbprint }}</span>
+                      </div>
+                      <div v-if="sig.error" class="signature-detail">
+                        <span class="detail-label">Ошибка:</span>
+                        <span class="verify-error">{{ sig.error }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-secondary" @click="closeVerifyModal">Закрыть</button>
+          <button 
+            class="btn-primary" 
+            @click="handleVerifyInModal"
+            :disabled="!verifyXmlInput || verifyXmlInput.trim() === '' || isLoading"
+          >
+            Проверить подпись
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -186,6 +277,11 @@ const xmlInput = ref('')
 const result = ref('')
 const selectedCertIndex = ref(0)
 const recipientCertificates = ref([])
+
+// Состояние модального окна проверки подписи
+const showVerifyModal = ref(false)
+const verifyXmlInput = ref('')
+const verifyResult = ref(null)
 
 const canSign = computed(() => {
   return hasSelectedCertificate.value && xmlInput.value.trim().length > 0
@@ -234,51 +330,58 @@ const handleSign = async () => {
 }
 
 const handleSignXAdES = async () => {
+  console.log('handleSignXAdES вызван!')
   try {
+    if (!xmlInput.value || xmlInput.value.trim() === '') {
+      result.value = 'Ошибка: Поле XML документ пустое'
+      return
+    }
+    
+    if (!hasSelectedCertificate.value) {
+      result.value = 'Ошибка: Не выбран сертификат для подписания'
+      return
+    }
+    
+    console.log('Начало подписания XAdES...')
     result.value = await signXMLWithXAdESFormat(xmlInput.value)
+    console.log('Подписание XAdES завершено успешно')
   } catch (err) {
     console.error('Ошибка подписания XAdES:', err)
-    result.value = `Ошибка подписания XAdES: ${err.message}`
+    result.value = `Ошибка подписания XAdES: ${err.message || err}`
   }
 }
 
-const handleVerify = async () => {
+const handleVerify = () => {
+  // Открываем модальное окно для проверки подписи
+  // Поле в модальном окне независимо от основного поля
+  verifyXmlInput.value = ''
+  verifyResult.value = null
+  showVerifyModal.value = true
+}
+
+const closeVerifyModal = () => {
+  showVerifyModal.value = false
+  verifyXmlInput.value = ''
+  verifyResult.value = null
+}
+
+const handleVerifyInModal = async () => {
   try {
-    const verificationResult = await verifyXMLSignature(xmlInput.value)
+    if (!verifyXmlInput.value || verifyXmlInput.value.trim() === '') {
+      verifyResult.value = { error: 'Поле XML документ пустое' }
+      return
+    }
     
-    if (verificationResult.error) {
-      result.value = `Ошибка: ${verificationResult.error}`
-      return
-    }
-
-    if (verificationResult.totalSignatures === 0) {
-      result.value = 'В документе не найдено подписей'
-      return
-    }
-
-    let resultText = `Найдено подписей: ${verificationResult.totalSignatures}\n`
-    resultText += `Общий результат: ${verificationResult.isValid ? '✓ Все подписи действительны' : '✗ Обнаружены недействительные подписи'}\n\n`
-
-    verificationResult.signatures.forEach((sig, index) => {
-      resultText += `Подпись ${sig.index}:\n`
-      resultText += `  Статус: ${sig.isValid ? '✓ Действительна' : '✗ Недействительна'}\n`
-      resultText += `  Владелец: ${sig.subjectName}\n`
-      if (sig.issuerName && sig.issuerName !== 'Неизвестно') {
-        resultText += `  Издатель: ${sig.issuerName}\n`
-      }
-      if (sig.thumbprint) {
-        resultText += `  Отпечаток: ${sig.thumbprint}\n`
-      }
-      if (sig.error) {
-        resultText += `  Ошибка: ${sig.error}\n`
-      }
-      resultText += '\n'
-    })
-
-    result.value = resultText.trim()
+    console.log('Начало проверки подписи в модальном окне...')
+    const verificationResult = await verifyXMLSignature(verifyXmlInput.value)
+    console.log('Результат проверки:', verificationResult)
+    
+    verifyResult.value = verificationResult
   } catch (err) {
     console.error('Ошибка проверки:', err)
-    result.value = `Ошибка проверки подписи: ${err.message}`
+    verifyResult.value = { 
+      error: `Ошибка проверки подписи: ${err.message || err}` 
+    }
   }
 }
 
@@ -791,6 +894,241 @@ const formatDate = (dateValue) => {
 
   .result-actions {
     flex-direction: column;
+  }
+}
+
+/* Модальное окно */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.modal-content {
+  background: #2a2a2a;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  width: 100%;
+  max-width: 900px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+}
+
+.modal-header {
+  padding: 1.5rem;
+  background: #252525;
+  border-bottom: 1px solid #3a3a3a;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-radius: 8px 8px 0 0;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.modal-close {
+  background: transparent;
+  border: none;
+  color: #cccccc;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+
+.modal-close:hover {
+  background: #3a3a3a;
+  color: #ffffff;
+}
+
+.modal-body {
+  padding: 1.5rem;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.modal-section {
+  margin-bottom: 1.5rem;
+}
+
+.modal-section:last-child {
+  margin-bottom: 0;
+}
+
+.modal-label {
+  display: block;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #cccccc;
+}
+
+.modal-textarea {
+  width: 100%;
+  padding: 1rem;
+  border: 1px solid #4a4a4a;
+  border-radius: 6px;
+  font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  resize: vertical;
+  background: #252525;
+  color: #e0e0e0;
+  min-height: 200px;
+}
+
+.modal-textarea:focus {
+  outline: none;
+  border-color: #4a9eff;
+  box-shadow: 0 0 0 2px rgba(74, 158, 255, 0.2);
+}
+
+.modal-footer {
+  padding: 1.5rem;
+  background: #252525;
+  border-top: 1px solid #3a3a3a;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  border-radius: 0 0 8px 8px;
+}
+
+/* Результат проверки */
+.verify-result {
+  background: #1f1f1f;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  padding: 1rem;
+}
+
+.verify-error {
+  color: #ff6b6b;
+}
+
+.verify-success {
+  color: #51cf66;
+}
+
+.verify-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid #3a3a3a;
+}
+
+.verify-summary-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.verify-label {
+  font-weight: 500;
+  color: #cccccc;
+}
+
+.verify-value {
+  color: #e0e0e0;
+  font-weight: 600;
+}
+
+.verify-signatures {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.verify-signature-item {
+  background: #252525;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  padding: 1rem;
+}
+
+.verify-signature-item h3 {
+  margin: 0 0 0.75rem 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.signature-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.signature-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.detail-label {
+  font-size: 0.85rem;
+  color: #888888;
+  font-weight: 500;
+}
+
+.detail-value {
+  font-size: 0.9rem;
+  color: #e0e0e0;
+  word-break: break-word;
+}
+
+.signature-thumbprint {
+  font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
+  font-size: 0.8rem;
+  background: #1f1f1f;
+  padding: 0.5rem;
+  border-radius: 4px;
+  border: 1px solid #3a3a3a;
+}
+
+@media (max-width: 768px) {
+  .modal-content {
+    max-width: 100%;
+    max-height: 100vh;
+    border-radius: 0;
+  }
+
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding: 1rem;
+  }
+
+  .modal-footer {
+    flex-direction: column;
+  }
+
+  .modal-footer button {
+    width: 100%;
   }
 }
 </style>

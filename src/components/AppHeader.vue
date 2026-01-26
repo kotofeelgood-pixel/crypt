@@ -12,7 +12,7 @@
         </button>
         <button 
           class="btn-operation" 
-          @click="$emit('signXAdES')" 
+          @click="handleSignXAdESClick" 
           :disabled="!canSign || isLoading"
         >
           Подписать (XAdES)
@@ -82,7 +82,12 @@ defineProps({
   }
 })
 
-defineEmits(['sign', 'signXAdES', 'verify', 'encrypt', 'decrypt', 'signAndEncrypt', 'refresh'])
+const emit = defineEmits(['sign', 'sign-x-a-d-e-s', 'verify', 'encrypt', 'decrypt', 'sign-and-encrypt', 'refresh'])
+
+const handleSignXAdESClick = () => {
+  console.log('Кнопка XAdES нажата!')
+  emit('sign-x-a-d-e-s')
+}
 </script>
 
 <style scoped>

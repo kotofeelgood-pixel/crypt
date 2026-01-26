@@ -476,15 +476,30 @@ export async function getCurrentCadesCert(thumbprint) {
  */
 export async function signXml(thumbprint, xmlString, signatureType = 0) {
   try {
+    console.log('signXml вызван с параметрами:', { 
+      thumbprint, 
+      signatureType, 
+      xmlLength: xmlString?.length 
+    })
+    
     const api = await initPlugin()
     
     if (!api || typeof api.signXml !== 'function') {
       throw new Error('Метод signXml() недоступен')
     }
     
-    return await api.signXml(thumbprint, xmlString, signatureType)
+    console.log('Вызов api.signXml с signatureType:', signatureType)
+    const result = await api.signXml(thumbprint, xmlString, signatureType)
+    console.log('api.signXml завершен успешно, длина результата:', result?.length)
+    
+    return result
   } catch (error) {
     console.error('Ошибка подписания XML:', error)
+    console.error('Детали ошибки:', {
+      message: error.message,
+      stack: error.stack,
+      signatureType
+    })
     throw new Error(`Не удалось подписать XML: ${error.message}`)
   }
 }
@@ -532,20 +547,77 @@ export async function verifyXmlSignature(signedXMLString) {
       throw new Error('Ошибка парсинга XML: ' + parseError.textContent)
     }
 
-    // Находим все элементы Signature (пробуем разные пространства имен)
-    let signatures = xmlDoc.getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'Signature')
+    // Находим все элементы Signature (пробуем разные пространства имен и способы)
+    let signatures = []
     
-    // Если не найдено, пробуем без пространства имен
-    if (signatures.length === 0) {
-      signatures = xmlDoc.getElementsByTagName('Signature')
+    // Способ 1: Стандартное пространство имен XMLDSIG
+    try {
+      const nsSignatures = xmlDoc.getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'Signature')
+      if (nsSignatures.length > 0) {
+        signatures = Array.from(nsSignatures)
+      }
+    } catch (e) {
+      console.warn('Ошибка поиска подписей по пространству имен:', e)
     }
     
+    // Способ 2: Без пространства имен
     if (signatures.length === 0) {
+      try {
+        const tagSignatures = xmlDoc.getElementsByTagName('Signature')
+        if (tagSignatures.length > 0) {
+          signatures = Array.from(tagSignatures)
+        }
+      } catch (e) {
+        console.warn('Ошибка поиска подписей по тегу:', e)
+      }
+    }
+    
+    // Способ 3: Поиск по атрибуту Id или любому элементу с именем Signature (регистронезависимо)
+    if (signatures.length === 0) {
+      try {
+        const allElements = xmlDoc.getElementsByTagName('*')
+        for (let i = 0; i < allElements.length; i++) {
+          const elem = allElements[i]
+          if (elem.localName && elem.localName.toLowerCase() === 'signature') {
+            signatures.push(elem)
+          }
+        }
+      } catch (e) {
+        console.warn('Ошибка поиска подписей по всем элементам:', e)
+      }
+    }
+    
+    // Способ 4: Поиск элементов с атрибутами, указывающими на подпись
+    if (signatures.length === 0) {
+      try {
+        const allElements = xmlDoc.getElementsByTagName('*')
+        for (let i = 0; i < allElements.length; i++) {
+          const elem = allElements[i]
+          // Проверяем наличие элементов, характерных для подписи
+          const hasSignedInfo = elem.getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'SignedInfo').length > 0 ||
+                                elem.getElementsByTagName('SignedInfo').length > 0
+          const hasSignatureValue = elem.getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'SignatureValue').length > 0 ||
+                                    elem.getElementsByTagName('SignatureValue').length > 0
+          
+          if (hasSignedInfo && hasSignatureValue && !signatures.includes(elem)) {
+            signatures.push(elem)
+          }
+        }
+      } catch (e) {
+        console.warn('Ошибка поиска подписей по содержимому:', e)
+      }
+    }
+    
+    console.log('Найдено элементов Signature:', signatures.length)
+    
+    if (signatures.length === 0) {
+      // Логируем структуру XML для отладки
+      console.log('XML документ для отладки:', signedXMLString.substring(0, 500))
       return {
         isValid: false,
         signatures: [],
         totalSignatures: 0,
-        error: 'В документе не найдено подписей'
+        error: 'В документе не найдено подписей. Убедитесь, что документ содержит элементы <Signature> или был подписан.'
       }
     }
 

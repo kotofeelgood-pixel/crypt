@@ -288,7 +288,8 @@ const canSign = computed(() => {
 })
 
 const canEncrypt = computed(() => {
-  return xmlInput.value.trim().length > 0 && recipientCertificates.value.length > 0
+  // Шифрование доступно, если есть XML и выбран сертификат (будет использован как получатель)
+  return xmlInput.value.trim().length > 0 && hasSelectedCertificate.value
 })
 
 const canSignAndEncrypt = computed(() => {
@@ -387,18 +388,28 @@ const handleVerifyInModal = async () => {
 
 const handleEncrypt = async () => {
   try {
-    if (recipientCertificates.value.length === 0) {
-      // Если получатели не выбраны, используем текущий сертификат
+    if (!xmlInput.value || xmlInput.value.trim() === '') {
+      result.value = 'Ошибка: Поле XML документ пустое'
+      return
+    }
+
+    // Если получатели не выбраны, используем текущий сертификат
+    let recipients = recipientCertificates.value
+    if (!recipients || recipients.length === 0) {
       if (selectedCertificate.value) {
-        recipientCertificates.value = [selectedCertificate.value]
+        recipients = [selectedCertificate.value]
       } else {
-        throw new Error('Необходимо выбрать сертификаты получателей')
+        result.value = 'Ошибка: Необходимо выбрать сертификат получателя. Выберите сертификат в сайдбаре.'
+        return
       }
     }
-    result.value = await encryptXMLDocument(xmlInput.value, recipientCertificates.value)
+
+    console.log('Начало шифрования XML, получателей:', recipients.length)
+    result.value = await encryptXMLDocument(xmlInput.value, recipients)
+    console.log('Шифрование завершено успешно')
   } catch (err) {
     console.error('Ошибка шифрования:', err)
-    result.value = `Ошибка шифрования: ${err.message}`
+    result.value = `Ошибка шифрования: ${err.message || err}`
   }
 }
 

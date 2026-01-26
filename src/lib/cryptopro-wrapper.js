@@ -253,6 +253,136 @@ export async function getCertificates(storeLocation = 'CurrentUser', storeName =
                          cert.subjectInfo ||
                          'Неизвестно'
         
+        // Извлекаем даты разными способами
+        let validFrom = null
+        let validTo = null
+        
+        // Способ 1: через friendlyValidPeriod
+        if (friendlyValidPeriod) {
+          // Если это массив объектов (как friendlySubjectInfo)
+          if (Array.isArray(friendlyValidPeriod)) {
+            const fromItem = friendlyValidPeriod.find(el => 
+              el.value === 'Действителен с' || 
+              el.value === 'Valid from' || 
+              el.value === 'from' ||
+              el.text?.includes('с')
+            )
+            const toItem = friendlyValidPeriod.find(el => 
+              el.value === 'Действителен до' || 
+              el.value === 'Valid to' || 
+              el.value === 'to' ||
+              el.text?.includes('до')
+            )
+            
+            if (fromItem) {
+              validFrom = fromItem.text || fromItem.date || fromItem.value
+            }
+            if (toItem) {
+              validTo = toItem.text || toItem.date || toItem.value
+            }
+          }
+          
+          // Если это объект с полями from/to
+          if (!validFrom && friendlyValidPeriod.from) {
+            // Проверяем структуру с полями ddmmyy и hhmmss
+            if (friendlyValidPeriod.from.ddmmyy) {
+              // Извлекаем строку ddmmyy
+              validFrom = friendlyValidPeriod.from.ddmmyy
+            } else if (typeof friendlyValidPeriod.from === 'object' && friendlyValidPeriod.from !== null) {
+              // Если это объект без ddmmyy, сохраняем весь объект (formatDate обработает)
+              validFrom = friendlyValidPeriod.from
+            } else {
+              validFrom = friendlyValidPeriod.from.date || 
+                         friendlyValidPeriod.from.text ||
+                         (typeof friendlyValidPeriod.from === 'string' ? friendlyValidPeriod.from : null)
+            }
+          }
+          if (!validTo && friendlyValidPeriod.to) {
+            // Проверяем структуру с полями ddmmyy и hhmmss
+            if (friendlyValidPeriod.to.ddmmyy) {
+              // Извлекаем строку ddmmyy
+              validTo = friendlyValidPeriod.to.ddmmyy
+            } else if (typeof friendlyValidPeriod.to === 'object' && friendlyValidPeriod.to !== null) {
+              // Если это объект без ddmmyy, сохраняем весь объект (formatDate обработает)
+              validTo = friendlyValidPeriod.to
+            } else {
+              validTo = friendlyValidPeriod.to.date || 
+                       friendlyValidPeriod.to.text ||
+                       (typeof friendlyValidPeriod.to === 'string' ? friendlyValidPeriod.to : null)
+            }
+          }
+          
+          // Если структура другая (массив значений)
+          if (!validFrom && friendlyValidPeriod[0]) {
+            validFrom = friendlyValidPeriod[0].date || 
+                       friendlyValidPeriod[0].text ||
+                       friendlyValidPeriod[0]
+          }
+          if (!validTo && friendlyValidPeriod[1]) {
+            validTo = friendlyValidPeriod[1].date || 
+                     friendlyValidPeriod[1].text ||
+                     friendlyValidPeriod[1]
+          }
+        }
+        
+        // Способ 2: напрямую из объекта сертификата (если доступны методы)
+        if (!validFrom || !validTo) {
+          try {
+            // Пробуем получить через свойства и методы сертификата
+            const methodsToTry = [
+              'ValidFromDate', 'validFromDate', 'ValidFrom', 'validFrom',
+              'getValidFromDate', 'GetValidFrom'
+            ]
+            
+            for (const methodName of methodsToTry) {
+              if (!validFrom && cert[methodName]) {
+                try {
+                  const result = typeof cert[methodName] === 'function' 
+                    ? cert[methodName]() 
+                    : cert[methodName]
+                  // Если результат - Promise, пропускаем (не можем await в map)
+                  if (result && !(result instanceof Promise)) {
+                    validFrom = result
+                    break
+                  }
+                } catch (e) {
+                  // Пробуем следующий метод
+                }
+              }
+            }
+            
+            const toMethodsToTry = [
+              'ValidToDate', 'validToDate', 'ValidTo', 'validTo',
+              'getValidToDate', 'GetValidTo'
+            ]
+            
+            for (const methodName of toMethodsToTry) {
+              if (!validTo && cert[methodName]) {
+                try {
+                  const result = typeof cert[methodName] === 'function' 
+                    ? cert[methodName]() 
+                    : cert[methodName]
+                  // Если результат - Promise, пропускаем (не можем await в map)
+                  if (result && !(result instanceof Promise)) {
+                    validTo = result
+                    break
+                  }
+                } catch (e) {
+                  // Пробуем следующий метод
+                }
+              }
+            }
+          } catch (dateErr) {
+            console.warn(`Не удалось получить даты через свойства сертификата:`, dateErr)
+          }
+        }
+        
+        // Логируем структуру для отладки (только для первого сертификата)
+        if (index === 0) {
+          console.log('Структура friendlyValidPeriod:', friendlyValidPeriod)
+          console.log('Извлеченные даты:', { validFrom, validTo })
+        }
+        
         return {
           index: index + 1,
           subjectName: ownerName,
@@ -261,8 +391,8 @@ export async function getCertificates(storeLocation = 'CurrentUser', storeName =
                      cert.issuerInfo ||
                      'Неизвестно',
           thumbprint: cert.thumbprint,
-          validFrom: friendlyValidPeriod?.from?.date || null,
-          validTo: friendlyValidPeriod?.to?.date || null,
+          validFrom: validFrom,
+          validTo: validTo,
           certificate: cert, // Сохраняем объект сертификата для использования в операциях
           // Дополнительные поля для совместимости
           friendlySubjectInfo,

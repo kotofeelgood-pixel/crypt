@@ -70,6 +70,35 @@
                   Обновить
                 </button>
               </div>
+              
+              <!-- Информация о выбранном сертификате -->
+              <div v-if="selectedCertificate && !isLoading && certificates.length > 0" class="cert-info">
+                <div class="cert-info-header">
+                  <h3>Информация о сертификате</h3>
+                </div>
+                <div class="cert-info-body">
+                  <div class="cert-info-item">
+                    <span class="cert-info-label">Владелец:</span>
+                    <span class="cert-info-value">{{ selectedCertificate.subjectName }}</span>
+                  </div>
+                  <div class="cert-info-item">
+                    <span class="cert-info-label">Издатель:</span>
+                    <span class="cert-info-value">{{ selectedCertificate.issuerName }}</span>
+                  </div>
+                  <div class="cert-info-item">
+                    <span class="cert-info-label">Действителен с:</span>
+                    <span class="cert-info-value">{{ formatDate(selectedCertificate.validFrom) }}</span>
+                  </div>
+                  <div class="cert-info-item">
+                    <span class="cert-info-label">Действителен до:</span>
+                    <span class="cert-info-value">{{ formatDate(selectedCertificate.validTo) }}</span>
+                  </div>
+                  <div class="cert-info-item" v-if="selectedCertificate.thumbprint">
+                    <span class="cert-info-label">Отпечаток:</span>
+                    <span class="cert-info-value cert-thumbprint">{{ selectedCertificate.thumbprint }}</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </aside>
@@ -293,10 +322,86 @@ const downloadResult = () => {
   }
 }
 
-const formatDate = (dateString) => {
-  if (!dateString) return ''
-  const date = new Date(dateString)
-  return date.toLocaleDateString('ru-RU')
+const formatDate = (dateValue) => {
+  if (!dateValue) return 'Не указано'
+  
+  try {
+    // Если это объект с полем ddmmyy (структура из CryptoPro)
+    if (typeof dateValue === 'object' && dateValue !== null && !(dateValue instanceof Date)) {
+      if (dateValue.ddmmyy) {
+        // Формат: '26/1/2026' -> '26.01.2026'
+        const dateStr = String(dateValue.ddmmyy).trim()
+        const match = dateStr.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/)
+        if (match) {
+          const [, day, month, year] = match
+          return `${day.padStart(2, '0')}.${month.padStart(2, '0')}.${year}`
+        }
+        // Если формат другой, пробуем распарсить как есть
+        return dateStr
+      }
+    }
+    
+    // Если это уже объект Date
+    if (dateValue instanceof Date) {
+      if (isNaN(dateValue.getTime())) return 'Неверная дата'
+      return dateValue.toLocaleDateString('ru-RU', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      })
+    }
+    
+    // Если это строка или число
+    const date = new Date(dateValue)
+    
+    // Проверяем, что дата валидна
+    if (isNaN(date.getTime())) {
+      // Пробуем парсить как строку в разных форматах
+      const dateStr = String(dateValue).trim()
+      if (dateStr) {
+        // Пробуем разные форматы
+        const formats = [
+          // DD/MM/YYYY или D/M/YYYY (формат из ddmmyy)
+          { regex: /(\d{1,2})\/(\d{1,2})\/(\d{4})/, handler: (match) => {
+              const [, day, month, year] = match
+              return `${day.padStart(2, '0')}.${month.padStart(2, '0')}.${year}`
+            }
+          },
+          // DD.MM.YYYY
+          { regex: /(\d{2})\.(\d{2})\.(\d{4})/, handler: (match) => match[0] },
+          // YYYY-MM-DD
+          { regex: /(\d{4})-(\d{2})-(\d{2})/, handler: (match) => {
+              const [, year, month, day] = match
+              return `${day}.${month}.${year}`
+            }
+          },
+          // YYYYMMDD
+          { regex: /(\d{4})(\d{2})(\d{2})/, handler: (match) => {
+              const [, year, month, day] = match
+              return `${day}.${month}.${year}`
+            }
+          }
+        ]
+        
+        for (const format of formats) {
+          const match = dateStr.match(format.regex)
+          if (match) {
+            return format.handler(match)
+          }
+        }
+      }
+      return 'Неверная дата'
+    }
+    
+    return date.toLocaleDateString('ru-RU', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    })
+  } catch (err) {
+    console.warn('Ошибка форматирования даты:', dateValue, err)
+    return String(dateValue) || 'Не указано'
+  }
 }
 </script>
 
@@ -566,6 +671,57 @@ const formatDate = (dateString) => {
   font-size: 0.8rem !important;
   color: #888888 !important;
   font-style: italic;
+}
+
+/* Информация о сертификате */
+.cert-info {
+  margin-top: 1.5rem;
+  border-top: 1px solid #3a3a3a;
+  padding-top: 1.5rem;
+}
+
+.cert-info-header {
+  margin-bottom: 1rem;
+}
+
+.cert-info-header h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.cert-info-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cert-info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.cert-info-label {
+  font-size: 0.8rem;
+  color: #888888;
+  font-weight: 500;
+}
+
+.cert-info-value {
+  font-size: 0.875rem;
+  color: #e0e0e0;
+  word-break: break-word;
+}
+
+.cert-thumbprint {
+  font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
+  font-size: 0.75rem;
+  background: #1f1f1f;
+  padding: 0.5rem;
+  border-radius: 4px;
+  border: 1px solid #3a3a3a;
 }
 
 /* Результат */

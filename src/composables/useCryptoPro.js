@@ -6,7 +6,9 @@
  */
 
 import { ref, computed } from 'vue'
-import { checkPluginAvailable, getCertificates, getPluginInfo, signBase64 } from '@/lib/cryptopro-wrapper'
+import { checkPluginAvailable, getPluginInfo } from '@/lib/cryptopro-init'
+import { getCertificates } from '@/lib/cryptopro-certificates'
+import { signBase64 } from '@/lib/cryptopro-sign'
 import { signXML, verifyXMLSignature as verifyXMLSignatureService, signXMLWithXAdES } from '@/services/xml-signer'
 import { encryptXML, decryptXML, signAndEncryptXML, decryptAndVerifyXML } from '@/services/xml-encryptor'
 

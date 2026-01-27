@@ -4,7 +4,7 @@
  * Реализует требования раздела 4 спецификации ЭЛН МО v 2.0
  */
 
-import { signXml, verifyXmlSignature } from '@/lib/cryptopro-wrapper'
+import { signXml, verifyXmlSignature } from '@/lib/cryptopro-sign'
 
 /**
  * Подписывает XML документ через crypto-pro-cadesplugin

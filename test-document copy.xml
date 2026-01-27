@@ -1,30 +1,29 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <Document>
-  <Header>
-    <DocumentId>TEST-2026-001</DocumentId>
-    <Date>2026-01-26</Date>
-    <Title>Тестовый документ для подписания</Title>
-  </Header>
-  <Content>
-    <Section>
-      <Paragraph>Это тестовый XML документ, предназначенный для проверки функциональности подписания.</Paragraph>
-      <Paragraph>Документ содержит простую структуру с несколькими элементами.</Paragraph>
-    </Section>
-    <Data>
-      <Item id="1">
-        <Name>Элемент 1</Name>
-        <Value>Значение 1</Value>
-      </Item>
-      <Item id="2">
-        <Name>Элемент 2</Name>
-        <Value>Значение 2</Value>
-      </Item>
-    </Data>
-  </Content>
-  <Footer>
-    <Created>2026-01-26T15:00:00</Created>
-    <Version>1.0</Version>
-  </Footer>
+<Header>
+<DocumentId>TEST-2026-001</DocumentId>
+<Date>2026-01-26</Date>
+<Title>Тестовый документ для подписания</Title>
+</Header>
+<Content>
+<Section>
+<Paragraph>Это тестовый XML документ, предназначенный для проверки функциональности подписания.</Paragraph>
+<Paragraph>Документ содержит простую структуру с несколькими элементами.</Paragraph>
+</Section>
+<Data>
+<Item id="1">
+<Name>Элемент 1</Name>
+<Value>Значение 1</Value>
+</Item>
+<Item id="2">
+<Name>Элемент 2</Name>
+<Value>Значение 2</Value>
+</Item>
+</Data>
+</Content>
+<Footer>
+<Created>2026-01-26T15:00:00</Created>
+<Version>1.0</Version>
+</Footer>
 <Signature xmlns="http://www.w3.org/2000/09/xmldsig#" Id="Signature1-bde491527-de2e-e37d-afb9-8589732d8f0">
 <SignedInfo>
 <CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
@@ -38,31 +37,11 @@
 <DigestValue>x8Y3nuh9osxG/Hr5c41nt+isgS2bkY6IT8N8AQwro1Q=</DigestValue>
 </Reference>
 </SignedInfo>
-<SignatureValue>F1G3MypqqT6f0N0DRMNDOPU8WkM3b7xmh/830Mc+9sIuRdwJcHascc8Lw/wnQgd+
-Qst4xWCycMaRW06XVofVLQ==</SignatureValue>
+<SignatureValue>F1G3MypqqT6f0N0DRMNDOPU8WkM3b7xmh/830Mc+9sIuRdwJcHascc8Lw/wnQgd+ Qst4xWCycMaRW06XVofVLQ==</SignatureValue>
 <KeyInfo>
 <X509Data>
-<X509Certificate>MIIDyjCCA3egAwIBAgITEgBpukUyDLds70orcAADAGm6RTAKBggqhQMHAQEDAjB/
-MSMwIQYJKoZIhvcNAQkBFhRzdXBwb3J0QGNyeXB0b3Byby5ydTELMAkGA1UEBhMC
-UlUxDzANBgNVBAcTBk1vc2NvdzEXMBUGA1UEChMOQ1JZUFRPLVBSTyBMTEMxITAf
-BgNVBAMTGENSWVBUTy1QUk8gVGVzdCBDZW50ZXIgMjAeFw0yNjAxMjYxMTE5MzZa
-Fw0yNjAzMjYxMTI5MzZaMIHLMSkwJwYJKoZIhvcNAQkBFhprb3RvZmVlbGdvb2Qt
-ZGV2QHlhbmRleC5ydTEVMBMGA1UEAwwM0JLQuNC60YLQvtGAMR0wGwYDVQQLDBTQ
-oNCw0LfRgNCw0LHQvtGC0LrQsDEZMBcGA1UECgwQ0KLQtdGB0YLQvtCy0LDRjzEb
-MBkGA1UEBwwS0JrRgNCw0YHQvdC+0LTQsNGAMSMwIQYDVQQIDBrQmtGA0LDRgdC9
-0L7QtNCw0YDRgdC60LjQuTELMAkGA1UEBhMCUlUwZjAfBggqhQMHAQEBATATBgcq
-hQMCAiQABggqhQMHAQECAgNDAARA9jydjOeGtUHZqrjp0TWBnnNYEkywO/Gr/+Dw
-hxY7Py0OFJ9su4zgQPQ0sJzeq8FhK/AyrX+T4ispeDVk5wQp4aOCAXYwggFyMA4G
-A1UdDwEB/wQEAwIE8DATBgNVHSUEDDAKBggrBgEFBQcDAjAdBgNVHQ4EFgQUUsfK
-XVkW04UXTF6aGeKxwAknoCkwHwYDVR0jBBgwFoAUB0yQBBSqk5CeBDabzCeVpiXY
-uVAwXAYDVR0fBFUwUzBRoE+gTYZLaHR0cDovL3Rlc3RjYS5jcnlwdG9wcm8ucnUv
-Q2VydEVucm9sbC9DUllQVE8tUFJPJTIwVGVzdCUyMENlbnRlciUyMDIoMykuY3Js
-MIGsBggrBgEFBQcBAQSBnzCBnDBkBggrBgEFBQcwAoZYaHR0cDovL3Rlc3RjYS5j
-cnlwdG9wcm8ucnUvQ2VydEVucm9sbC90ZXN0LWNhLTIwMTRfQ1JZUFRPLVBSTyUy
-MFRlc3QlMjBDZW50ZXIlMjAyKDMpLmNydDA0BggrBgEFBQcwAYYoaHR0cDovL3Rl
-c3RjYS5jcnlwdG9wcm8ucnUvb2NzcC9vY3NwLnNyZjAKBggqhQMHAQEDAgNBAF86
-k3/54YXMuCi/0GMEL2GQkOcWeEDGL8B6H/um72kJ6CKqfkpQIIlt4q5cMlDfWQ71
-2iG93HFLlYXeiyOcHCk=</X509Certificate>
+<X509Certificate>MIIDyjCCA3egAwIBAgITEgBpukUyDLds70orcAADAGm6RTAKBggqhQMHAQEDAjB/ MSMwIQYJKoZIhvcNAQkBFhRzdXBwb3J0QGNyeXB0b3Byby5ydTELMAkGA1UEBhMC UlUxDzANBgNVBAcTBk1vc2NvdzEXMBUGA1UEChMOQ1JZUFRPLVBSTyBMTEMxITAf BgNVBAMTGENSWVBUTy1QUk8gVGVzdCBDZW50ZXIgMjAeFw0yNjAxMjYxMTE5MzZa Fw0yNjAzMjYxMTI5MzZaMIHLMSkwJwYJKoZIhvcNAQkBFhprb3RvZmVlbGdvb2Qt ZGV2QHlhbmRleC5ydTEVMBMGA1UEAwwM0JLQuNC60YLQvtGAMR0wGwYDVQQLDBTQ oNCw0LfRgNCw0LHQvtGC0LrQsDEZMBcGA1UECgwQ0KLQtdGB0YLQvtCy0LDRjzEb MBkGA1UEBwwS0JrRgNCw0YHQvdC+0LTQsNGAMSMwIQYDVQQIDBrQmtGA0LDRgdC9 0L7QtNCw0YDRgdC60LjQuTELMAkGA1UEBhMCUlUwZjAfBggqhQMHAQEBATATBgcq hQMCAiQABggqhQMHAQECAgNDAARA9jydjOeGtUHZqrjp0TWBnnNYEkywO/Gr/+Dw hxY7Py0OFJ9su4zgQPQ0sJzeq8FhK/AyrX+T4ispeDVk5wQp4aOCAXYwggFyMA4G A1UdDwEB/wQEAwIE8DATBgNVHSUEDDAKBggrBgEFBQcDAjAdBgNVHQ4EFgQUUsfK XVkW04UXTF6aGeKxwAknoCkwHwYDVR0jBBgwFoAUB0yQBBSqk5CeBDabzCeVpiXY uVAwXAYDVR0fBFUwUzBRoE+gTYZLaHR0cDovL3Rlc3RjYS5jcnlwdG9wcm8ucnUv Q2VydEVucm9sbC9DUllQVE8tUFJPJTIwVGVzdCUyMENlbnRlciUyMDIoMykuY3Js MIGsBggrBgEFBQcBAQSBnzCBnDBkBggrBgEFBQcwAoZYaHR0cDovL3Rlc3RjYS5j cnlwdG9wcm8ucnUvQ2VydEVucm9sbC90ZXN0LWNhLTIwMTRfQ1JZUFRPLVBSTyUy MFRlc3QlMjBDZW50ZXIlMjAyKDMpLmNydDA0BggrBgEFBQcwAYYoaHR0cDovL3Rl c3RjYS5jcnlwdG9wcm8ucnUvb2NzcC9vY3NwLnNyZjAKBggqhQMHAQEDAgNBAF86 k3/54YXMuCi/0GMEL2GQkOcWeEDGL8B6H/um72kJ6CKqfkpQIIlt4q5cMlDfWQ71 2iG93HFLlYXeiyOcHCk=</X509Certificate>
 </X509Data>
 </KeyInfo>
-</Signature></Document>
+</Signature>
+</Document>

@@ -4,7 +4,7 @@
  */
 
 import { signXML } from '@/services/xml-signer'
-import { encryptXml, decryptXml } from '@/lib/cryptopro-wrapper'
+import { encryptXml, decryptXml } from '@/lib/cryptopro-encrypt'
 
 /**
  * Шифрует XML документ через CryptoPro плагин

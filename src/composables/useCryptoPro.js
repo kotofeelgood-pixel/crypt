@@ -1,10 +1,12 @@
 /**
  * Composable для работы с CryptoPro в Vue 3
  * Предоставляет реактивные методы для подписания и шифрования XML
+ * и подписи файлов по File API (см. документацию CryptoPro:
+ * https://docs.cryptopro.ru/cades/plugin/plugin-samples/plugin-samples-fileapi)
  */
 
 import { ref, computed } from 'vue'
-import { checkPluginAvailable, getCertificates, getPluginInfo } from '@/lib/cryptopro-wrapper'
+import { checkPluginAvailable, getCertificates, getPluginInfo, signBase64 } from '@/lib/cryptopro-wrapper'
 import { signXML, verifyXMLSignature as verifyXMLSignatureService, signXMLWithXAdES } from '@/services/xml-signer'
 import { encryptXML, decryptXML, signAndEncryptXML, decryptAndVerifyXML } from '@/services/xml-encryptor'
 
@@ -237,6 +239,94 @@ export function useCryptoPro() {
   }
 
   /**
+   * Вспомогательная функция: читает файл и возвращает его содержимое в Base64.
+   * Реализует логику, аналогичную примерам File API в документации CryptoPro
+   * (чтение произвольного файла и последующая передача его в CAdES-подпись).
+   * @param {File} file
+   * @returns {Promise<string>} base64 содержимое файла
+   */
+  const readFileAsBase64 = (file) => {
+    return new Promise((resolve, reject) => {
+      if (!file) {
+        reject(new Error('Файл не выбран'))
+        return
+      }
+
+      const reader = new FileReader()
+
+      reader.onerror = () => {
+        reject(new Error('Ошибка чтения файла'))
+      }
+
+      reader.onload = () => {
+        try {
+          const arrayBuffer = reader.result
+          const bytes = new Uint8Array(arrayBuffer)
+          const chunkSize = 0x8000
+          let binary = ''
+
+          for (let i = 0; i < bytes.length; i += chunkSize) {
+            const chunk = bytes.subarray(i, i + chunkSize)
+            binary += String.fromCharCode(...chunk)
+          }
+
+          const base64 = btoa(binary)
+          resolve(base64)
+        } catch (e) {
+          reject(new Error('Не удалось преобразовать файл в Base64'))
+        }
+      }
+
+      reader.readAsArrayBuffer(file)
+    })
+  }
+
+  /**
+   * Подписание произвольного файла с использованием выбранного сертификата.
+   * Файл читается в браузере, преобразуется в Base64 и подписывается через
+   * CryptoPro CAdES Browser Plug-in (метод signBase64).
+   *
+   * Этот метод соответствует схеме из примеров File API в документации:
+   * - получить содержимое файла
+   * - передать его в механизм CAdES-подписи
+   * - получить PKCS#7-подпись (как строку Base64)
+   *
+   * @param {File} file - объект файла из input[type="file"]
+   * @param {Object} options - дополнительные опции, например { type: 0 }
+   * @returns {Promise<string>} - подпись файла (PKCS#7 в Base64)
+   */
+  const signFileWithSelectedCertificate = async (file, options = {}) => {
+    if (!selectedCertificate.value) {
+      throw new Error('Не выбран сертификат для подписания')
+    }
+
+    if (!file) {
+      throw new Error('Файл не выбран')
+    }
+
+    try {
+      isLoading.value = true
+      error.value = null
+
+      const base64Data = await readFileAsBase64(file)
+      const type = options.type !== undefined ? options.type : 0
+
+      const signature = await signBase64(
+        selectedCertificate.value.thumbprint,
+        base64Data,
+        type
+      )
+
+      return signature
+    } catch (err) {
+      error.value = err.message || 'Ошибка подписания файла'
+      throw err
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  /**
    * Расшифровка и проверка подписи XML документа
    */
   const decryptAndVerifyXMLDocument = async (encryptedXMLString, certificate = null) => {
@@ -289,6 +379,7 @@ export function useCryptoPro() {
     encryptXMLDocument,
     decryptXMLDocument,
     signAndEncryptXMLDocument,
-    decryptAndVerifyXMLDocument
+    decryptAndVerifyXMLDocument,
+    signFileWithSelectedCertificate
   }
 }

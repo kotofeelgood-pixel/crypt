@@ -33,7 +33,8 @@ export async function signXML(xmlString, certificate, options = {}) {
 }
 
 /**
- * Проверяет подпись XML документа через CryptoPro плагин
+ * Проверяет подпись XML документа.
+ *
  * @param {string} signedXMLString - Подписанный XML документ
  * @returns {Promise<Object>} - Результат проверки с информацией о подписях
  */
@@ -43,6 +44,8 @@ export async function verifyXMLSignature(signedXMLString) {
       throw new Error('Необходимо указать подписанный XML документ')
     }
 
+    // Локальная проверка через CryptoPro плагин (см. документацию:
+    // https://docs.cryptopro.ru/cades/plugin/plugin-activation)
     const result = await verifyXmlSignature(signedXMLString)
     return result
   } catch (error) {

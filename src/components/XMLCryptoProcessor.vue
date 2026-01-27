@@ -18,8 +18,27 @@
       @refresh="loadCertificates"
     />
 
+    <!-- Прелоудер / skeleton пока идёт первичная проверка плагина -->
+    <div v-if="!isInitFinished" class="plugin-loader">
+      <div class="plugin-loader-card">
+        <div class="plugin-loader-header">
+          <div class="skeleton skeleton-title"></div>
+          <div class="skeleton skeleton-badge"></div>
+        </div>
+        <div class="plugin-loader-body">
+          <div class="skeleton skeleton-line"></div>
+          <div class="skeleton skeleton-line"></div>
+          <div class="skeleton skeleton-line short"></div>
+          <div class="plugin-loader-spinner-wrapper">
+            <div class="spinner"></div>
+            <span>Проверяем наличие CryptoPro плагина…</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Сообщение об ошибке плагина -->
-    <div v-if="!isPluginAvailable" class="error-message">
+    <div v-else-if="!isPluginAvailable" class="error-message">
       <div class="error-content">
         <h3>CryptoPro плагин не найден</h3>
         <p v-if="error">{{ error }}</p>
@@ -44,103 +63,52 @@
     <div v-else class="crypto-panel">
       <div class="main-layout">
         <!-- Левый сайдбар с сертификатом -->
-        <aside class="sidebar">
-          <div class="card certificate-selector">
-            <div class="card-header">
-              <h2>🔐 Сертификат</h2>
-            </div>
-            <div class="card-body">
-              <div v-if="isLoading" class="loading-state">
-                <div class="spinner"></div>
-                <span>Загрузка сертификатов...</span>
-              </div>
-              <div v-else-if="certificates.length === 0" class="empty-state">
-                <span>📋</span>
-                <p>Сертификаты не найдены</p>
-                <p class="empty-hint">Убедитесь, что сертификат установлен в хранилище "Личное" (My), а не в "Доверенные корневые центры сертификации"</p>
-              </div>
-              <div v-else class="cert-select-wrapper">
-                <select v-model="selectedCertIndex" @change="onCertificateChange" class="cert-select">
-                  <option v-for="(cert, index) in certificates" :key="index" :value="index">
-                    {{ cert.subjectName }} (до {{ formatDate(cert.validTo) }})
-                  </option>
-                </select>
-                <button class="btn-secondary" @click="loadCertificates" :disabled="isLoading">
-                  <span>🔄</span>
-                  Обновить
-                </button>
-              </div>
-              
-              <!-- Информация о выбранном сертификате -->
-              <div v-if="selectedCertificate && !isLoading && certificates.length > 0" class="cert-info">
-                <div class="cert-info-header">
-                  <h3>Информация о сертификате</h3>
-                </div>
-                <div class="cert-info-body">
-                  <div class="cert-info-item">
-                    <span class="cert-info-label">Владелец:</span>
-                    <span class="cert-info-value">{{ selectedCertificate.subjectName }}</span>
-                  </div>
-                  <div class="cert-info-item">
-                    <span class="cert-info-label">Издатель:</span>
-                    <span class="cert-info-value">{{ selectedCertificate.issuerName }}</span>
-                  </div>
-                  <div class="cert-info-item">
-                    <span class="cert-info-label">Действителен с:</span>
-                    <span class="cert-info-value">{{ formatDate(selectedCertificate.validFrom) }}</span>
-                  </div>
-                  <div class="cert-info-item">
-                    <span class="cert-info-label">Действителен до:</span>
-                    <span class="cert-info-value">{{ formatDate(selectedCertificate.validTo) }}</span>
-                  </div>
-                  <div class="cert-info-item" v-if="selectedCertificate.thumbprint">
-                    <span class="cert-info-label">Отпечаток:</span>
-                    <span class="cert-info-value cert-thumbprint">{{ selectedCertificate.thumbprint }}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </aside>
+        <CertificateSidebar
+          v-model="selectedCertIndex"
+          :is-loading="isLoading"
+          :certificates="certificates"
+          :selected-certificate="selectedCertificate"
+          @refresh="loadCertificates"
+          @certificate-change="onCertificateChange"
+        />
 
         <!-- Основной контент справа -->
         <main class="main-content">
-          <!-- Ввод XML -->
-      <div class="card xml-input">
-        <div class="card-header">
-          <h2>📄 XML документ</h2>
-        </div>
-        <div class="card-body">
-          <textarea
-            v-model="xmlInput"
-            placeholder="Вставьте XML документ для подписания или шифрования..."
-            class="xml-textarea"
-            rows="12"
-          ></textarea>
-          <div class="char-count" v-if="xmlInput">
-            {{ xmlInput.length }} символов
-          </div>
-        </div>
-      </div>
+          <!-- Табы для режимов подписи -->
+          <div class="tabs-card">
+            <div class="tabs-header">
+              <button
+                class="tab-button"
+                :class="{ 'is-active': activeTab === 'xml' }"
+                @click="activeTab = 'xml'"
+              >
+                Подпись XML
+              </button>
+              <button
+                class="tab-button"
+                :class="{ 'is-active': activeTab === 'file' }"
+                @click="activeTab = 'file'"
+              >
+                Подпись File
+              </button>
+            </div>
 
+            <div class="tabs-body">
+              <!-- Ввод XML -->
+              <XmlInputCard v-if="activeTab === 'xml'" v-model="xmlInput" />
 
-      <!-- Результат -->
-      <div v-if="result && xmlInput" class="card result">
-        <div class="card-header">
-          <h2>Результат</h2>
-          <div class="result-actions">
-            <button class="btn-secondary" @click="copyResult">
-              Копировать
-            </button>
-            <button class="btn-secondary" @click="downloadResult">
-              Скачать XML
-            </button>
+              <!-- Подпись файла по File API -->
+              <FileSignCard
+                v-else
+                :is-loading="isLoading"
+                :has-selected-certificate="hasSelectedCertificate"
+                @sign-file="handleSignFile"
+              />
+            </div>
           </div>
-        </div>
-        <div class="card-body">
-          <textarea v-model="result" class="xml-textarea" rows="12" readonly></textarea>
-        </div>
-      </div>
+
+          <!-- Результат -->
+          <ResultCard v-model="result" />
 
           <!-- Ошибки -->
           <div v-if="error" class="error-message">
@@ -156,95 +124,14 @@
     <AppFooter />
 
     <!-- Модальное окно для проверки подписи -->
-    <div v-if="showVerifyModal" class="modal-overlay" @click.self="closeVerifyModal">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h2>Проверка подписи XML</h2>
-          <button class="modal-close" @click="closeVerifyModal">×</button>
-        </div>
-        <div class="modal-body">
-          <div class="modal-section">
-            <label class="modal-label">XML документ для проверки:</label>
-            <textarea
-              v-model="verifyXmlInput"
-              placeholder="Вставьте подписанный XML документ..."
-              class="modal-textarea"
-              rows="8"
-            ></textarea>
-            <div class="char-count" v-if="verifyXmlInput">
-              {{ verifyXmlInput.length }} символов
-            </div>
-          </div>
-
-          <div v-if="verifyResult" class="modal-section">
-            <label class="modal-label">Результат проверки:</label>
-            <div class="verify-result">
-              <div v-if="verifyResult.error" class="verify-error">
-                <strong>Ошибка:</strong> {{ verifyResult.error }}
-              </div>
-              <div v-else>
-                <div class="verify-summary">
-                  <div class="verify-summary-item">
-                    <span class="verify-label">Найдено подписей:</span>
-                    <span class="verify-value">{{ verifyResult.totalSignatures || 0 }}</span>
-                  </div>
-                  <div class="verify-summary-item">
-                    <span class="verify-label">Общий результат:</span>
-                    <span :class="verifyResult.isValid ? 'verify-success' : 'verify-error'">
-                      {{ verifyResult.isValid ? '✓ Все подписи действительны' : '✗ Обнаружены недействительные подписи' }}
-                    </span>
-                  </div>
-                </div>
-
-                <div v-if="verifyResult.signatures && verifyResult.signatures.length > 0" class="verify-signatures">
-                  <div 
-                    v-for="(sig, index) in verifyResult.signatures" 
-                    :key="index" 
-                    class="verify-signature-item"
-                  >
-                    <h3>Подпись {{ sig.index }}</h3>
-                    <div class="signature-details">
-                      <div class="signature-detail">
-                        <span class="detail-label">Статус:</span>
-                        <span :class="sig.isValid ? 'verify-success' : 'verify-error'">
-                          {{ sig.isValid ? '✓ Действительна' : '✗ Недействительна' }}
-                        </span>
-                      </div>
-                      <div class="signature-detail">
-                        <span class="detail-label">Владелец:</span>
-                        <span class="detail-value">{{ sig.subjectName }}</span>
-                      </div>
-                      <div v-if="sig.issuerName && sig.issuerName !== 'Неизвестно'" class="signature-detail">
-                        <span class="detail-label">Издатель:</span>
-                        <span class="detail-value">{{ sig.issuerName }}</span>
-                      </div>
-                      <div v-if="sig.thumbprint" class="signature-detail">
-                        <span class="detail-label">Отпечаток:</span>
-                        <span class="detail-value signature-thumbprint">{{ sig.thumbprint }}</span>
-                      </div>
-                      <div v-if="sig.error" class="signature-detail">
-                        <span class="detail-label">Ошибка:</span>
-                        <span class="verify-error">{{ sig.error }}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button class="btn-secondary" @click="closeVerifyModal">Закрыть</button>
-          <button 
-            class="btn-primary" 
-            @click="handleVerifyInModal"
-            :disabled="!verifyXmlInput || verifyXmlInput.trim() === '' || isLoading"
-          >
-            Проверить подпись
-          </button>
-        </div>
-      </div>
-    </div>
+    <VerifyModal
+      v-model="showVerifyModal"
+      v-model:xml="verifyXmlInput"
+      :verify-result="verifyResult"
+      :is-loading="isLoading"
+      @close="closeVerifyModal"
+      @verify="handleVerifyInModal"
+    />
   </div>
 </template>
 
@@ -253,6 +140,11 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useCryptoPro } from '@/composables/useCryptoPro'
 import AppHeader from './AppHeader.vue'
 import AppFooter from './AppFooter.vue'
+import CertificateSidebar from './CertificateSidebar.vue'
+import XmlInputCard from './XmlInputCard.vue'
+import FileSignCard from './FileSignCard.vue'
+import ResultCard from './ResultCard.vue'
+import VerifyModal from './VerifyModal.vue'
 
 const {
   isPluginAvailable,
@@ -270,10 +162,13 @@ const {
   verifyXMLSignature,
   encryptXMLDocument,
   decryptXMLDocument,
-  signAndEncryptXMLDocument
+  signAndEncryptXMLDocument,
+  signFileWithSelectedCertificate
 } = useCryptoPro()
 
 const xmlInput = ref('')
+const activeTab = ref('xml')
+const isInitFinished = ref(false)
 const result = ref('')
 const selectedCertIndex = ref(0)
 const recipientCertificates = ref([])
@@ -300,6 +195,7 @@ onMounted(async () => {
   // Даем время на загрузку скрипта плагина перед инициализацией (как на демо-странице)
   await new Promise(resolve => setTimeout(resolve, 1500))
   await init()
+  isInitFinished.value = true
 })
 
 watch(certificates, (newCerts) => {
@@ -315,9 +211,10 @@ watch(xmlInput, (newValue) => {
   }
 })
 
-const onCertificateChange = () => {
-  if (certificates.value[selectedCertIndex.value]) {
-    selectCertificate(certificates.value[selectedCertIndex.value])
+const onCertificateChange = (index) => {
+  selectedCertIndex.value = index
+  if (certificates.value[index]) {
+    selectCertificate(certificates.value[index])
   }
 }
 
@@ -327,6 +224,28 @@ const handleSign = async () => {
   } catch (err) {
     console.error('Ошибка подписания:', err)
     result.value = `Ошибка подписания: ${err.message}`
+  }
+}
+
+const handleSignFile = async (file) => {
+  try {
+    if (!file) {
+      result.value = 'Ошибка: Файл не выбран'
+      return
+    }
+
+    if (!hasSelectedCertificate.value) {
+      result.value = 'Ошибка: Не выбран сертификат для подписания файла'
+      return
+    }
+
+    // Используем File API-подпись через CryptoPro (см. документацию:
+    // https://docs.cryptopro.ru/cades/plugin/plugin-samples/plugin-samples-fileapi)
+    const signature = await signFileWithSelectedCertificate(file)
+    result.value = signature
+  } catch (err) {
+    console.error('Ошибка подписания файла:', err)
+    result.value = `Ошибка подписания файла: ${err.message || err}`
   }
 }
 
@@ -437,122 +356,9 @@ const handleSignAndEncrypt = async () => {
     result.value = `Ошибка подписания и шифрования: ${err.message}`
   }
 }
-
-const copyResult = async () => {
-  if (result.value) {
-    try {
-      await navigator.clipboard.writeText(result.value)
-      // Можно добавить toast-уведомление вместо alert
-      const btn = event?.target
-      if (btn) {
-        const originalText = btn.innerHTML
-        btn.innerHTML = '<span>✓</span> Скопировано!'
-        setTimeout(() => {
-          btn.innerHTML = originalText
-        }, 2000)
-      }
-    } catch (err) {
-      console.error('Ошибка копирования:', err)
-    }
-  }
-}
-
-const downloadResult = () => {
-  if (result.value) {
-    const blob = new Blob([result.value], { type: 'application/xml' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'result.xml'
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-}
-
-const formatDate = (dateValue) => {
-  if (!dateValue) return 'Не указано'
-  
-  try {
-    // Если это объект с полем ddmmyy (структура из CryptoPro)
-    if (typeof dateValue === 'object' && dateValue !== null && !(dateValue instanceof Date)) {
-      if (dateValue.ddmmyy) {
-        // Формат: '26/1/2026' -> '26.01.2026'
-        const dateStr = String(dateValue.ddmmyy).trim()
-        const match = dateStr.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/)
-        if (match) {
-          const [, day, month, year] = match
-          return `${day.padStart(2, '0')}.${month.padStart(2, '0')}.${year}`
-        }
-        // Если формат другой, пробуем распарсить как есть
-        return dateStr
-      }
-    }
-    
-    // Если это уже объект Date
-    if (dateValue instanceof Date) {
-      if (isNaN(dateValue.getTime())) return 'Неверная дата'
-      return dateValue.toLocaleDateString('ru-RU', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit'
-      })
-    }
-    
-    // Если это строка или число
-    const date = new Date(dateValue)
-    
-    // Проверяем, что дата валидна
-    if (isNaN(date.getTime())) {
-      // Пробуем парсить как строку в разных форматах
-      const dateStr = String(dateValue).trim()
-      if (dateStr) {
-        // Пробуем разные форматы
-        const formats = [
-          // DD/MM/YYYY или D/M/YYYY (формат из ddmmyy)
-          { regex: /(\d{1,2})\/(\d{1,2})\/(\d{4})/, handler: (match) => {
-              const [, day, month, year] = match
-              return `${day.padStart(2, '0')}.${month.padStart(2, '0')}.${year}`
-            }
-          },
-          // DD.MM.YYYY
-          { regex: /(\d{2})\.(\d{2})\.(\d{4})/, handler: (match) => match[0] },
-          // YYYY-MM-DD
-          { regex: /(\d{4})-(\d{2})-(\d{2})/, handler: (match) => {
-              const [, year, month, day] = match
-              return `${day}.${month}.${year}`
-            }
-          },
-          // YYYYMMDD
-          { regex: /(\d{4})(\d{2})(\d{2})/, handler: (match) => {
-              const [, year, month, day] = match
-              return `${day}.${month}.${year}`
-            }
-          }
-        ]
-        
-        for (const format of formats) {
-          const match = dateStr.match(format.regex)
-          if (match) {
-            return format.handler(match)
-          }
-        }
-      }
-      return 'Неверная дата'
-    }
-    
-    return date.toLocaleDateString('ru-RU', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit'
-    })
-  } catch (err) {
-    console.warn('Ошибка форматирования даты:', dateValue, err)
-    return String(dateValue) || 'Не указано'
-  }
-}
 </script>
 
-<style scoped>
+<style>
 /* Основной контейнер */
 .xml-crypto-processor {
   min-height: 100vh;
@@ -569,6 +375,95 @@ const formatDate = (dateValue) => {
   margin: 0 auto;
   width: 100%;
   padding: 1rem 0;
+}
+
+.plugin-loader {
+  flex: 1;
+  max-width: 1400px;
+  margin: 0 auto;
+  width: 100%;
+  padding: 2rem 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.plugin-loader-card {
+  width: 100%;
+  max-width: none;
+  background: #2a2a2a;
+  border-radius: 8px;
+  border: 1px solid #3a3a3a;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+}
+
+.plugin-loader-header {
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid #3a3a3a;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.plugin-loader-body {
+  padding: 1.5rem;
+}
+
+.plugin-loader-spinner-wrapper {
+  margin-top: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: #bbbbbb;
+  font-size: 0.9rem;
+}
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: #333333;
+  border-radius: 999px;
+}
+
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.08) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: skeleton-shimmer 1.2s infinite;
+}
+
+.skeleton-title {
+  width: 160px;
+  height: 18px;
+}
+
+.skeleton-badge {
+  width: 90px;
+  height: 16px;
+}
+
+.skeleton-line {
+  width: 100%;
+  height: 10px;
+  margin-bottom: 0.5rem;
+  border-radius: 6px;
+}
+
+.skeleton-line.short {
+  width: 70%;
+}
+
+@keyframes skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 .main-layout {
@@ -589,6 +484,44 @@ const formatDate = (dateValue) => {
 .main-content {
   flex: 1;
   min-width: 0;
+}
+
+.tabs-card {
+  margin-bottom: 1.5rem;
+}
+
+.tabs-header {
+  display: inline-flex;
+  background: #252525;
+  border-radius: 999px;
+  padding: 0.25rem;
+  border: 1px solid #3a3a3a;
+  margin-bottom: 1rem;
+}
+
+.tab-button {
+  border: none;
+  background: transparent;
+  color: #cccccc;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.tab-button.is-active {
+  background: #4a9eff;
+  color: #ffffff;
+}
+
+.tab-button:not(.is-active):hover {
+  background: #303030;
+}
+
+.tabs-body {
+  margin-top: 0.25rem;
 }
 
 /* Карточки */
@@ -762,6 +695,90 @@ const formatDate = (dateValue) => {
 .xml-textarea[readonly] {
   background: #1f1f1f;
   cursor: default;
+}
+
+.file-input-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.file-input {
+  color: #e0e0e0;
+}
+
+.file-input-hidden {
+  display: none;
+}
+
+.file-dropzone {
+  position: relative;
+  border: 2px dashed #4a4a4a;
+  border-radius: 8px;
+  padding: 1.25rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+  background: #252525;
+  transition: all 0.2s;
+}
+
+.file-dropzone:hover {
+  border-color: #5a5a5a;
+  background: #2c2c2c;
+}
+
+.file-dropzone.is-drag-over {
+  border-color: #4a9eff;
+  background: #1f2a3a;
+  box-shadow: 0 0 0 2px rgba(74, 158, 255, 0.25);
+}
+
+.file-dropzone-icon {
+  font-size: 1.8rem;
+}
+
+.file-dropzone-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.file-dropzone-title {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: #ffffff;
+}
+
+.file-dropzone-subtitle {
+  font-size: 0.8rem;
+  color: #aaaaaa;
+}
+
+.file-info {
+  font-size: 0.85rem;
+  color: #cccccc;
+}
+
+.file-name {
+  font-weight: 500;
+}
+
+.file-hint {
+  font-size: 0.8rem;
+  color: #888888;
+  margin: 0 0 0.75rem 0;
+}
+
+.file-hint a {
+  color: #4a9eff;
+  text-decoration: none;
+}
+
+.file-hint a:hover {
+  text-decoration: underline;
 }
 
 .char-count {

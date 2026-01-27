@@ -468,7 +468,17 @@ export async function getCurrentCadesCert(thumbprint) {
 }
 
 /**
- * Подписывает XML через crypto-pro-cadesplugin
+ * Подписывает XML через CryptoPro плагин согласно официальной документации
+ * https://docs.cryptopro.ru/cades/plugin/plugin-samples/plugin-samples-sign-xml
+ * 
+ * Алгоритм согласно документации:
+ * 1. Создать объект CAdESCOM.CPSigner
+ * 2. Создать объект CAdESCOM.SignedXML
+ * 3. Установить сертификат в CPSigner
+ * 4. Установить Content через propset_Content
+ * 5. Установить SignatureType (ENVELOPED)
+ * 6. Вызвать Sign(cadesSigner) с объектом CPSigner
+ * 
  * @param {string} thumbprint - Отпечаток сертификата
  * @param {string} xmlString - XML документ
  * @param {number} signatureType - Тип подписи (0 = XMLDSIG, 1 = XAdES)
@@ -482,17 +492,77 @@ export async function signXml(thumbprint, xmlString, signatureType = 0) {
       xmlLength: xmlString?.length 
     })
     
-    const api = await initPlugin()
-    
-    if (!api || typeof api.signXml !== 'function') {
-      throw new Error('Метод signXml() недоступен')
+    if (!window.cadesplugin || typeof window.cadesplugin.CreateObjectAsync !== 'function') {
+      throw new Error('CryptoPro плагин не доступен для подписания')
     }
+
+    // Согласно документации CryptoPro: создаем объект CAdESCOM.CPSigner
+    const cadesSigner = await window.cadesplugin.CreateObjectAsync('CAdESCOM.CPSigner')
+    console.log('✓ Объект CAdESCOM.CPSigner создан')
+
+    // Согласно документации CryptoPro: создаем объект CAdESCOM.SignedXML
+    const cadesSignedXML = await window.cadesplugin.CreateObjectAsync('CAdESCOM.SignedXML')
+    console.log('✓ Объект CAdESCOM.SignedXML создан')
+
+    // Получаем сертификат для подписания
+    const cadesCertificate = await getCurrentCadesCert(thumbprint)
+    console.log('✓ Сертификат получен')
+
+    // Устанавливаем сертификат в CPSigner согласно документации
+    // propset методы могут быть асинхронными, поэтому используем await если это Promise
+    const setCertResult = cadesSigner.propset_Certificate(cadesCertificate)
+    if (setCertResult instanceof Promise) {
+      await setCertResult
+    }
+    console.log('✓ Сертификат установлен в CPSigner')
+
+    // Устанавливаем проверку сертификата
+    const setCheckCertResult = cadesSigner.propset_CheckCertificate(true)
+    if (setCheckCertResult instanceof Promise) {
+      await setCheckCertResult
+    }
+    console.log('✓ CheckCertificate установлен')
+
+    // Устанавливаем Content через propset_Content согласно документации
+    const setContentResult = cadesSignedXML.propset_Content(xmlString)
+    if (setContentResult instanceof Promise) {
+      await setContentResult
+    }
+    console.log('✓ Content установлен через propset_Content')
+
+    // Устанавливаем тип подписи (ENVELOPED - встроенная подпись)
+    const signatureTypeConst = window.cadesplugin.CADESCOM_XML_SIGNATURE_TYPE_ENVELOPED || 0
+    const setSigTypeResult = cadesSignedXML.propset_SignatureType(signatureTypeConst)
+    if (setSigTypeResult instanceof Promise) {
+      await setSigTypeResult
+    }
+    console.log('✓ SignatureType установлен (ENVELOPED)')
+
+    // Устанавливаем метод подписи (по умолчанию ГОСТ 2012)
+    const signatureMethod = window.cadesplugin.XmlDsigGost3410Url2012256 || 
+                           window.cadesplugin.XmlDsigGost3410Url2012512 ||
+                           'urn:ietf:params:xml:ns:cpxmlsec:algorithms:gostr34102012-gostr34112012-256'
+    const setSigMethodResult = cadesSignedXML.propset_SignatureMethod(signatureMethod)
+    if (setSigMethodResult instanceof Promise) {
+      await setSigMethodResult
+    }
+    console.log('✓ SignatureMethod установлен')
+
+    // Устанавливаем метод формирования дайджеста (по умолчанию ГОСТ 2012)
+    const digestMethod = window.cadesplugin.XmlDsigGost3411Url2012256 || 
+                        window.cadesplugin.XmlDsigGost3411Url2012512 ||
+                        'urn:ietf:params:xml:ns:cpxmlsec:algorithms:gostr34112012-256'
+    const setDigestResult = cadesSignedXML.propset_DigestMethod(digestMethod)
+    if (setDigestResult instanceof Promise) {
+      await setDigestResult
+    }
+    console.log('✓ DigestMethod установлен')
+
+    // Вызываем Sign() с объектом CPSigner согласно документации
+    const signedXML = await cadesSignedXML.Sign(cadesSigner)
+    console.log('✓ Sign() выполнен успешно, длина результата:', signedXML?.length)
     
-    console.log('Вызов api.signXml с signatureType:', signatureType)
-    const result = await api.signXml(thumbprint, xmlString, signatureType)
-    console.log('api.signXml завершен успешно, длина результата:', result?.length)
-    
-    return result
+    return signedXML
   } catch (error) {
     console.error('Ошибка подписания XML:', error)
     console.error('Детали ошибки:', {
@@ -513,13 +583,81 @@ export async function signXml(thumbprint, xmlString, signatureType = 0) {
  */
 export async function signBase64(thumbprint, base64Data, type = 0) {
   try {
-    const api = await initPlugin()
-    
-    if (!api || typeof api.signBase64 !== 'function') {
-      throw new Error('Метод signBase64() недоступен')
+    if (!window.cadesplugin || typeof window.cadesplugin.CreateObjectAsync !== 'function') {
+      throw new Error('CryptoPro плагин не доступен для подписания Base64')
     }
-    
-    return await api.signBase64(thumbprint, base64Data, type)
+
+    console.log('signBase64 вызван с параметрами:', {
+      thumbprint,
+      base64Length: base64Data?.length,
+      type
+    })
+
+    if (!thumbprint) {
+      throw new Error('Не указан thumbprint сертификата')
+    }
+    if (!base64Data || typeof base64Data !== 'string') {
+      throw new Error('Данные для подписи должны быть строкой Base64')
+    }
+
+    // Нормализуем Base64 (убираем переносы строк, как рекомендуют в примерах File API)
+    const normalizedBase64 = base64Data.replace(/[\r\n]+/g, '')
+
+    // 1. Создаем объект подписанта
+    const cadesSigner = await window.cadesplugin.CreateObjectAsync('CAdESCOM.CPSigner')
+
+    // 2. Получаем сертификат по thumbprint
+    const cadesCertificate = await getCurrentCadesCert(thumbprint)
+
+    // 3. Устанавливаем сертификат в подписанта
+    let setCertResult = cadesSigner.propset_Certificate(cadesCertificate)
+    if (setCertResult instanceof Promise) {
+      await setCertResult
+    }
+
+    // Включаем проверку сертификата (аналогично XML-подписи)
+    let setCheckCertResult = cadesSigner.propset_CheckCertificate(true)
+    if (setCheckCertResult instanceof Promise) {
+      await setCheckCertResult
+    }
+
+    // 4. Создаем объект CadesSignedData
+    const cadesSignedData = await window.cadesplugin.CreateObjectAsync('CAdESCOM.CadesSignedData')
+
+    // 5. Указываем, что контент передается в Base64
+    const CADESCOM_BASE64_TO_BINARY =
+      window.cadesplugin.CADESCOM_BASE64_TO_BINARY !== undefined
+        ? window.cadesplugin.CADESCOM_BASE64_TO_BINARY
+        : 1
+
+    let setEncodingResult = cadesSignedData.propset_ContentEncoding(CADESCOM_BASE64_TO_BINARY)
+    if (setEncodingResult instanceof Promise) {
+      await setEncodingResult
+    }
+
+    // 6. Устанавливаем контент (Base64 данных файла)
+    let setContentResult = cadesSignedData.propset_Content(normalizedBase64)
+    if (setContentResult instanceof Promise) {
+      await setContentResult
+    }
+
+    // 7. Тип подписи CAdES (по умолчанию CAdES-BES, как в примерах File API)
+    const CADESCOM_CADES_BES =
+      window.cadesplugin.CADESCOM_CADES_BES !== undefined
+        ? window.cadesplugin.CADESCOM_CADES_BES
+        : 1
+
+    const cadesType = type || CADESCOM_CADES_BES
+
+    // 8. Подписываем данные
+    const signedData = await cadesSignedData.SignCades(
+      cadesSigner,
+      cadesType,
+      true // detached подпись, как для файлов в File API
+    )
+
+    console.log('signBase64: подпись успешно сформирована, длина:', signedData?.length)
+    return signedData
   } catch (error) {
     console.error('Ошибка подписания Base64:', error)
     throw new Error(`Не удалось подписать данные: ${error.message}`)
@@ -527,27 +665,45 @@ export async function signBase64(thumbprint, base64Data, type = 0) {
 }
 
 /**
- * Проверяет подпись XML документа через CryptoPro плагин
+ * Проверяет подпись XML документа через CryptoPro плагин согласно официальной документации
+ * https://docs.cryptopro.ru/cades/plugin/plugin-samples/plugin-samples-sign-xml
+ * 
+ * Алгоритм согласно документации:
+ * 1. Создать объект CAdESCOM.SignedXML
+ * 2. Установить Content = signedXMLString
+ * 3. Вызвать Verify()
+ * 
  * @param {string} signedXMLString - Подписанный XML документ
  * @returns {Promise<Object>} - Результат проверки с информацией о подписях
  */
 export async function verifyXmlSignature(signedXMLString) {
   try {
+    console.log('=== НАЧАЛО ПРОВЕРКИ ПОДПИСИ ===')
+    console.log('Длина XML:', signedXMLString.length)
+    console.log('Первые 500 символов XML:', signedXMLString.substring(0, 500))
+    
     if (!window.cadesplugin || typeof window.cadesplugin.CreateObjectAsync !== 'function') {
       throw new Error('CryptoPro плагин не доступен для проверки подписи')
+    }
+    
+    // Проверяем наличие подписи в XML перед началом проверки
+    if (!signedXMLString.includes('<Signature') && !signedXMLString.includes('Signature')) {
+      console.warn('⚠ В XML не найдено элементов Signature')
     }
 
     // Парсим XML для извлечения информации о подписях
     const parser = new DOMParser()
     const xmlDoc = parser.parseFromString(signedXMLString, 'text/xml')
+    console.log('✓ XML успешно распарсен')
     
     // Проверяем ошибки парсинга
     const parseError = xmlDoc.querySelector('parsererror')
     if (parseError) {
       throw new Error('Ошибка парсинга XML: ' + parseError.textContent)
     }
+    console.log('✓ Ошибок парсинга не обнаружено')
 
-    // Находим все элементы Signature (пробуем разные пространства имен и способы)
+    // Находим все элементы Signature
     let signatures = []
     
     // Способ 1: Стандартное пространство имен XMLDSIG
@@ -572,47 +728,9 @@ export async function verifyXmlSignature(signedXMLString) {
       }
     }
     
-    // Способ 3: Поиск по атрибуту Id или любому элементу с именем Signature (регистронезависимо)
-    if (signatures.length === 0) {
-      try {
-        const allElements = xmlDoc.getElementsByTagName('*')
-        for (let i = 0; i < allElements.length; i++) {
-          const elem = allElements[i]
-          if (elem.localName && elem.localName.toLowerCase() === 'signature') {
-            signatures.push(elem)
-          }
-        }
-      } catch (e) {
-        console.warn('Ошибка поиска подписей по всем элементам:', e)
-      }
-    }
-    
-    // Способ 4: Поиск элементов с атрибутами, указывающими на подпись
-    if (signatures.length === 0) {
-      try {
-        const allElements = xmlDoc.getElementsByTagName('*')
-        for (let i = 0; i < allElements.length; i++) {
-          const elem = allElements[i]
-          // Проверяем наличие элементов, характерных для подписи
-          const hasSignedInfo = elem.getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'SignedInfo').length > 0 ||
-                                elem.getElementsByTagName('SignedInfo').length > 0
-          const hasSignatureValue = elem.getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'SignatureValue').length > 0 ||
-                                    elem.getElementsByTagName('SignatureValue').length > 0
-          
-          if (hasSignedInfo && hasSignatureValue && !signatures.includes(elem)) {
-            signatures.push(elem)
-          }
-        }
-      } catch (e) {
-        console.warn('Ошибка поиска подписей по содержимому:', e)
-      }
-    }
-    
-    console.log('Найдено элементов Signature:', signatures.length)
+    console.log('✓ Найдено элементов Signature:', signatures.length)
     
     if (signatures.length === 0) {
-      // Логируем структуру XML для отладки
-      console.log('XML документ для отладки:', signedXMLString.substring(0, 500))
       return {
         isValid: false,
         signatures: [],
@@ -624,90 +742,355 @@ export async function verifyXmlSignature(signedXMLString) {
     const signatureResults = []
     let allValid = true
 
-    // Проверяем каждую подпись
+    // Проверяем каждую подпись согласно документации CryptoPro
+    console.log('Начинаем проверку подписей...')
     for (let i = 0; i < signatures.length; i++) {
-      const signatureElement = signatures[i]
+      console.log(`\n--- Проверка подписи ${i + 1} из ${signatures.length} ---`)
+      
+      let subjectName = 'Неизвестно'
+      let issuerName = 'Неизвестно'
+      let thumbprint = null
+      let isValid = false
+      let verifyError = null
       
       try {
-        // Извлекаем информацию о сертификате из подписи
-        let x509Certificate = signatureElement.getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'X509Certificate')
-        if (x509Certificate.length === 0) {
-          x509Certificate = signatureElement.getElementsByTagName('X509Certificate')
-        }
-        
-        let subjectName = 'Неизвестно'
-        let issuerName = 'Неизвестно'
-        let thumbprint = null
-        let isValid = false
+        // Согласно документации CryptoPro: создаем объект CAdESCOM.SignedXML
+        const signedXmlObj = await window.cadesplugin.CreateObjectAsync('CAdESCOM.SignedXML')
+        console.log('✓ Объект CAdESCOM.SignedXML создан')
 
-        // Пытаемся проверить подпись через CryptoPro
+        // Пробуем установить Content через propset_Content согласно документации
+        // ВАЖНО: При проверке подписанного XML не нужно устанавливать SignatureMethod/DigestMethod,
+        // так как эти параметры уже содержатся в самой подписи
         try {
-          const signedXmlObj = await window.cadesplugin.CreateObjectAsync('CAdESCOM.SignedXML')
+          const setContentResult = signedXmlObj.propset_Content(signedXMLString)
+          if (setContentResult instanceof Promise) {
+            await setContentResult
+          }
+          console.log('✓ Content установлен через propset_Content')
           
-          // Устанавливаем XML документ
-          signedXmlObj.Content = signedXMLString
+          // ВАЖНО: При проверке подписанного XML НЕ нужно устанавливать SignatureType/SignatureMethod/DigestMethod,
+          // так как эти параметры уже содержатся в самой подписи. Verify() автоматически извлекает их из подписи.
+          // Установка этих параметров может вызвать конфликт и привести к неверной проверке.
           
-          // Проверяем подпись
-          isValid = await signedXmlObj.Verify()
+          // Вызываем Verify() согласно документации
+          // Verify() автоматически извлекает все параметры подписи (SignatureType, SignatureMethod, DigestMethod)
+          // из самого подписанного XML и проверяет подпись
+          console.log('Вызов Verify()...')
+          const verifyResult = await signedXmlObj.Verify()
+          console.log('✓ Verify() вернул результат:', verifyResult, 'тип:', typeof verifyResult)
           
-          // Извлекаем информацию о сертификате
-          try {
-            const signers = signedXmlObj.Signers
-            if (signers && signers.Count > 0) {
-              const signer = signers.Item(1)
-              const cert = signer.Certificate
+          // Проверяем тип результата - Verify() должен возвращать boolean
+          // Но в некоторых версиях плагина может возвращать число (0/1) или строку
+          if (typeof verifyResult === 'boolean') {
+            isValid = verifyResult
+          } else if (verifyResult === 1 || verifyResult === '1' || verifyResult === true) {
+            isValid = true
+            console.log('✓ Verify() вернул 1/true, интерпретировано как true')
+          } else if (verifyResult === 0 || verifyResult === '0' || verifyResult === false || verifyResult === null || verifyResult === undefined) {
+            isValid = false
+            console.log('✓ Verify() вернул 0/false/null, интерпретировано как false')
+          } else {
+            // Если результат не boolean, пробуем преобразовать
+            isValid = Boolean(verifyResult)
+            console.warn('⚠ Verify() вернул нестандартный результат, преобразован в boolean:', verifyResult, '->', isValid)
+          }
+          
+          console.log('✓ Финальный результат проверки:', isValid)
+          
+          // Если подпись недействительна, пытаемся получить детальную информацию об ошибке
+          if (!isValid) {
+            console.warn('⚠ Подпись недействительна, пытаемся получить детали ошибки...')
+            try {
+              // Пробуем получить информацию через Signers для диагностики
+              const signers = signedXmlObj.Signers
+              if (signers) {
+                console.log('Signers доступен, пытаемся получить информацию...')
+                try {
+                  let signersCount = 0
+                  if (typeof signers.Count === 'function') {
+                    signersCount = await signers.Count()
+                  } else if (typeof signers.Count !== 'undefined') {
+                    signersCount = signers.Count
+                  }
+                  console.log('Количество подписей в Signers:', signersCount)
+                  
+                  if (signersCount > 0) {
+                    let signer = null
+                    try {
+                      if (typeof signers.Item === 'function') {
+                        signer = await signers.Item(1)
+                      } else if (signers[0]) {
+                        signer = signers[0]
+                      }
+                      
+                      if (signer) {
+                        console.log('Signer получен, пытаемся получить информацию о сертификате...')
+                        // Пробуем получить информацию о сертификате даже если подпись недействительна
+                        // Это поможет понять причину ошибки
+                      }
+                    } catch (signerErr) {
+                      console.warn('Ошибка получения Signer:', signerErr.message)
+                    }
+                  }
+                } catch (signersErr) {
+                  console.warn('Ошибка работы с Signers:', signersErr.message)
+                }
+              }
+            } catch (diagErr) {
+              console.warn('Ошибка диагностики:', diagErr.message)
+            }
+          }
+        } catch (verifyContentError) {
+          const errorMsg = String(verifyContentError.message || verifyContentError).toLowerCase()
+          console.warn('Ошибка при установке Content или Verify:', verifyContentError.message)
+          
+          // Если ошибка связана с параметрами, пробуем альтернативные способы
+          if (errorMsg.includes('parameter') || errorMsg.includes('0x80070057') || errorMsg.includes('incorrect')) {
+            console.log('Пробуем альтернативный способ проверки...')
+            
+            // Способ 1: Пробуем Verify с параметром XML
+            try {
+              console.log('Попытка Verify(XML)...')
+              const verifyResult = await signedXmlObj.Verify(signedXMLString)
+              isValid = Boolean(verifyResult)
+              console.log('✓ Verify(XML) вернул результат:', isValid)
+            } catch (verifyParamError) {
+              console.warn('Verify(XML) не работает:', verifyParamError.message)
               
-              if (cert) {
-                subjectName = await cert.SubjectName || 'Неизвестно'
-                issuerName = await cert.IssuerName || 'Неизвестно'
-                thumbprint = await cert.Thumbprint || null
+              // Способ 2: Пробуем LoadXml перед Verify
+              try {
+                if (typeof signedXmlObj.LoadXml === 'function') {
+                  console.log('Попытка LoadXml + Verify()...')
+                  await signedXmlObj.LoadXml(signedXMLString)
+                  console.log('✓ LoadXml выполнен успешно')
+                  isValid = await signedXmlObj.Verify()
+                  console.log('✓ Verify() после LoadXml вернул результат:', isValid)
+                } else {
+                  throw new Error('Метод LoadXml не доступен')
+                }
+              } catch (loadXmlError) {
+                console.warn('LoadXml не работает:', loadXmlError.message)
+                // Если все способы не сработали, пробрасываем исходную ошибку
+                throw verifyContentError
               }
             }
-          } catch (certErr) {
-            console.warn('Не удалось извлечь информацию о сертификате из SignedXML:', certErr)
+          } else {
+            // Если ошибка не связана с параметрами, пробрасываем её дальше
+            throw verifyContentError
           }
-        } catch (verifyErr) {
-          console.warn('Ошибка проверки через CAdESCOM.SignedXML:', verifyErr)
-          // Если проверка через SignedXML не удалась, пытаемся извлечь информацию из XML
-          isValid = false
         }
 
-        // Если не удалось получить информацию через SignedXML, извлекаем из XML
-        if (subjectName === 'Неизвестно' && x509Certificate.length > 0) {
-          try {
-            // Пытаемся найти информацию о владельце в других элементах подписи
-            const keyInfo = signatureElement.getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'KeyInfo')
-            if (keyInfo.length > 0) {
-              // Можно попробовать декодировать сертификат, но это сложно
-              subjectName = 'Сертификат найден в подписи'
+        // Извлекаем информацию о сертификате из подписи
+        // Важно: Signers может быть свойством только для чтения, нужно правильно обращаться
+        try {
+          const signers = signedXmlObj.Signers
+          if (signers) {
+            // Получаем количество подписей (может быть свойством или методом)
+            let signersCount = 0
+            try {
+              if (typeof signers.Count === 'function') {
+                signersCount = await signers.Count()
+              } else if (typeof signers.Count !== 'undefined') {
+                signersCount = signers.Count
+              } else if (typeof signers.length !== 'undefined') {
+                signersCount = signers.length
+              }
+            } catch (countErr) {
+              console.warn('Ошибка получения Count:', countErr)
+              // Пробуем получить через propset или другие методы
+              try {
+                signersCount = await signers.propset_Count()
+              } catch (e) {
+                // Игнорируем
+              }
             }
-          } catch (e) {
-            // Игнорируем
+            
+            console.log('Количество подписей в Signers:', signersCount)
+            
+            if (signersCount > 0) {
+              // Получаем первую подпись (индексация может начинаться с 0 или 1)
+              let signer = null
+              try {
+                if (typeof signers.Item === 'function') {
+                  signer = await signers.Item(1)
+                } else if (typeof signers.Item !== 'undefined') {
+                  signer = signers.Item
+                } else if (signers[0]) {
+                  signer = signers[0]
+                }
+              } catch (itemErr) {
+                console.warn('Ошибка получения Item(1):', itemErr)
+                // Пробуем индекс 0
+                try {
+                  if (signers[0]) {
+                    signer = signers[0]
+                  }
+                } catch (e) {
+                  // Игнорируем
+                }
+              }
+              
+              if (signer) {
+                // Получаем сертификат из подписи
+                let cert = null
+                try {
+                  if (typeof signer.Certificate === 'function') {
+                    cert = await signer.Certificate()
+                  } else if (typeof signer.Certificate !== 'undefined') {
+                    cert = signer.Certificate
+                  } else if (typeof signer.get_Certificate === 'function') {
+                    cert = await signer.get_Certificate()
+                  }
+                } catch (certErr) {
+                  console.warn('Ошибка получения Certificate:', certErr)
+                }
+                
+                if (cert) {
+                  // Получаем информацию о сертификате
+                  try {
+                    if (typeof cert.SubjectName === 'function') {
+                      subjectName = await cert.SubjectName() || 'Неизвестно'
+                    } else if (typeof cert.SubjectName !== 'undefined') {
+                      subjectName = cert.SubjectName || 'Неизвестно'
+                    } else if (typeof cert.get_SubjectName === 'function') {
+                      subjectName = await cert.get_SubjectName() || 'Неизвестно'
+                    }
+                    
+                    if (typeof cert.IssuerName === 'function') {
+                      issuerName = await cert.IssuerName() || 'Неизвестно'
+                    } else if (typeof cert.IssuerName !== 'undefined') {
+                      issuerName = cert.IssuerName || 'Неизвестно'
+                    } else if (typeof cert.get_IssuerName === 'function') {
+                      issuerName = await cert.get_IssuerName() || 'Неизвестно'
+                    }
+                    
+                    if (typeof cert.Thumbprint === 'function') {
+                      thumbprint = await cert.Thumbprint() || null
+                    } else if (typeof cert.Thumbprint !== 'undefined') {
+                      thumbprint = cert.Thumbprint || null
+                    } else if (typeof cert.get_Thumbprint === 'function') {
+                      thumbprint = await cert.get_Thumbprint() || null
+                    }
+                    
+                    console.log('Информация о сертификате получена:', {
+                      subjectName,
+                      issuerName,
+                      thumbprint: thumbprint ? thumbprint.substring(0, 20) + '...' : null
+                    })
+                    
+                    // Проверяем срок действия сертификата
+                    try {
+                      let validFrom = null
+                      let validTo = null
+                      
+                      if (typeof cert.ValidFromDate === 'function') {
+                        validFrom = await cert.ValidFromDate()
+                      } else if (typeof cert.ValidFromDate !== 'undefined') {
+                        validFrom = cert.ValidFromDate
+                      } else if (typeof cert.get_ValidFromDate === 'function') {
+                        validFrom = await cert.get_ValidFromDate()
+                      }
+                      
+                      if (typeof cert.ValidToDate === 'function') {
+                        validTo = await cert.ValidToDate()
+                      } else if (typeof cert.ValidToDate !== 'undefined') {
+                        validTo = cert.ValidToDate
+                      } else if (typeof cert.get_ValidToDate === 'function') {
+                        validTo = await cert.get_ValidToDate()
+                      }
+                      
+                      if (validFrom && validTo) {
+                        const now = new Date()
+                        const validFromDate = new Date(validFrom)
+                        const validToDate = new Date(validTo)
+                        
+                        if (now < validFromDate) {
+                          verifyError = `Сертификат еще не действителен (действителен с ${validFromDate.toLocaleDateString('ru-RU')})`
+                          isValid = false
+                        } else if (now > validToDate) {
+                          verifyError = `Сертификат истек (действителен до ${validToDate.toLocaleDateString('ru-RU')})`
+                          isValid = false
+                        }
+                      }
+                    } catch (dateErr) {
+                      console.warn('Ошибка проверки дат сертификата:', dateErr.message)
+                    }
+                  } catch (infoErr) {
+                    console.warn('Ошибка получения информации о сертификате:', infoErr)
+                  }
+                }
+              }
+            }
+          }
+        } catch (certErr) {
+          console.warn('Не удалось извлечь информацию о сертификате:', certErr)
+          // Если Verify() вернул true, но не удалось получить информацию о сертификате,
+          // это не критично - подпись все равно действительна
+          if (isValid && !verifyError) {
+            verifyError = null // Подпись действительна, просто нет информации о сертификате
           }
         }
 
-        signatureResults.push({
-          index: i + 1,
-          isValid: isValid,
-          subjectName: subjectName,
-          issuerName: issuerName,
-          thumbprint: thumbprint
-        })
-
-        if (!isValid) {
-          allValid = false
+        if (!isValid && !verifyError) {
+          verifyError = 'Подпись недействительна. Возможные причины: данные изменены после подписания, проблема с сертификатом или цепочкой доверия.'
         }
-      } catch (sigErr) {
-        console.error(`Ошибка проверки подписи ${i + 1}:`, sigErr)
-        signatureResults.push({
-          index: i + 1,
-          isValid: false,
-          subjectName: 'Неизвестно',
-          error: sigErr.message || 'Ошибка проверки подписи'
-        })
+        
+      } catch (verifyErr) {
+        // Если ошибка возникла при получении информации о сертификате, но Verify() уже выполнился успешно,
+        // то подпись действительна, просто нет информации о сертификате
+        const errorMsg = String(verifyErr.message || verifyErr).toLowerCase()
+        
+        // Если это ошибка параметров при доступе к Signers/Certificate, но Verify() уже вернул результат
+        if ((errorMsg.includes('parameter') || errorMsg.includes('0x80070057') || errorMsg.includes('incorrect')) && isValid) {
+          console.warn('Ошибка при получении информации о сертификате, но подпись действительна:', verifyErr.message)
+          verifyError = 'Подпись действительна, но не удалось получить информацию о сертификате: ' + verifyErr.message
+        } else {
+          // Если это ошибка при самом Verify(), то подпись недействительна
+          console.error('Ошибка проверки подписи:', verifyErr)
+          isValid = false
+          verifyError = verifyErr.message || 'Ошибка при проверке подписи через CryptoPro плагин'
+        }
+        console.error('Ошибка проверки подписи:', verifyErr)
+        isValid = false
+        verifyError = verifyErr.message || 'Ошибка при проверке подписи через CryptoPro плагин'
+        
+        // Анализируем тип ошибки
+        const errorMessage = String(verifyErr.message || verifyErr).toLowerCase()
+        if (errorMessage.includes('content') && (errorMessage.includes('getter') || errorMessage.includes('readonly'))) {
+          verifyError = 'Свойство Content доступно только для чтения. Попробуйте обновить CryptoPro плагин до последней версии.'
+        } else if (errorMessage.includes('certificate') || errorMessage.includes('сертификат')) {
+          verifyError = 'Проблема с сертификатом: возможно, сертификат не найден или недействителен'
+        } else if (errorMessage.includes('signature') || errorMessage.includes('подпись')) {
+          verifyError = 'Проблема с подписью: возможно, данные были изменены после подписания'
+        } else if (errorMessage.includes('parse') || errorMessage.includes('парс')) {
+          verifyError = 'Ошибка парсинга XML: проверьте корректность формата документа'
+        }
+      }
+
+      signatureResults.push({
+        index: i + 1,
+        isValid: isValid,
+        subjectName: subjectName,
+        issuerName: issuerName,
+        thumbprint: thumbprint,
+        error: verifyError || null
+      })
+
+      if (!isValid) {
         allValid = false
       }
     }
+
+    console.log('\n=== РЕЗУЛЬТАТ ПРОВЕРКИ ===')
+    console.log('Общий результат:', allValid ? '✓ Все подписи действительны' : '✗ Обнаружены недействительные подписи')
+    console.log('Всего подписей:', signatures.length)
+    signatureResults.forEach((result, idx) => {
+      console.log(`Подпись ${idx + 1}:`, result.isValid ? '✓ Действительна' : '✗ Недействительна')
+      if (result.error) {
+        console.log(`  Ошибка: ${result.error}`)
+      }
+    })
+    console.log('=== КОНЕЦ ПРОВЕРКИ ===\n')
 
     return {
       isValid: allValid,
@@ -715,7 +1098,10 @@ export async function verifyXmlSignature(signedXMLString) {
       totalSignatures: signatures.length
     }
   } catch (error) {
-    console.error('Ошибка проверки подписи XML:', error)
+    console.error('\n=== ОШИБКА ПРОВЕРКИ ПОДПИСИ ===')
+    console.error('Ошибка:', error)
+    console.error('Стек ошибки:', error.stack)
+    console.error('=== КОНЕЦ ОШИБКИ ===\n')
     throw new Error(`Не удалось проверить подпись XML: ${error.message}`)
   }
 }

@@ -81,6 +81,33 @@ export function useCryptoPro() {
   }
 
   /**
+   * Сохраняет выбранный сертификат по умолчанию в localStorage
+   */
+  const saveDefaultCertificate = (certificate) => {
+    if (certificate && certificate.thumbprint) {
+      try {
+        localStorage.setItem('cryptopro_default_certificate', certificate.thumbprint)
+        console.log('Сертификат по умолчанию сохранен:', certificate.thumbprint.substring(0, 20) + '...')
+      } catch (err) {
+        console.warn('Не удалось сохранить сертификат по умолчанию:', err)
+      }
+    }
+  }
+
+  /**
+   * Загружает сохраненный сертификат по умолчанию из localStorage
+   */
+  const loadDefaultCertificate = () => {
+    try {
+      const savedThumbprint = localStorage.getItem('cryptopro_default_certificate')
+      return savedThumbprint
+    } catch (err) {
+      console.warn('Не удалось загрузить сертификат по умолчанию:', err)
+      return null
+    }
+  }
+
+  /**
    * Загрузка списка сертификатов
    */
   const loadCertificates = async (storeLocation = 'CurrentUser', storeName = 'My') => {
@@ -91,8 +118,32 @@ export function useCryptoPro() {
       const certs = await getCertificates(storeLocation, storeName)
       certificates.value = certs
 
-      if (certs.length > 0 && !selectedCertificate.value) {
-        selectedCertificate.value = certs[0]
+      if (certs.length > 0) {
+        // Пытаемся загрузить сохраненный сертификат по умолчанию
+        const savedThumbprint = loadDefaultCertificate()
+        let defaultCert = null
+
+        if (savedThumbprint) {
+          // Ищем сертификат с сохраненным thumbprint
+          defaultCert = certs.find(cert => cert.thumbprint === savedThumbprint)
+          if (defaultCert) {
+            console.log('Найден сохраненный сертификат по умолчанию:', defaultCert.subjectName)
+            selectedCertificate.value = defaultCert
+          } else {
+            console.log('Сохраненный сертификат не найден в списке, выбираем первый доступный')
+            // Если сохраненный сертификат не найден, выбираем первый
+            selectedCertificate.value = certs[0]
+            // Обновляем сохраненный сертификат на первый доступный
+            saveDefaultCertificate(certs[0])
+          }
+        } else {
+          // Если нет сохраненного сертификата, выбираем первый
+          if (!selectedCertificate.value) {
+            selectedCertificate.value = certs[0]
+            // Сохраняем первый сертификат как сертификат по умолчанию
+            saveDefaultCertificate(certs[0])
+          }
+        }
       }
     } catch (err) {
       error.value = err.message || 'Ошибка загрузки сертификатов'
@@ -356,6 +407,10 @@ export function useCryptoPro() {
    */
   const selectCertificate = (certificate) => {
     selectedCertificate.value = certificate
+    // Сохраняем выбранный сертификат как сертификат по умолчанию
+    if (certificate) {
+      saveDefaultCertificate(certificate)
+    }
   }
 
   const hasCertificates = computed(() => certificates.value.length > 0)

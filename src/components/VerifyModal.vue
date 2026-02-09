@@ -8,6 +8,37 @@
       <div class="modal-body">
         <div class="modal-section">
           <label class="modal-label">XML документ для проверки:</label>
+          <div
+            class="file-dropzone"
+            :class="{ 'is-drag-over': isFileDragOver }"
+            @click="triggerFileSelect"
+            @dragover.prevent="onFileDragOver"
+            @dragleave.prevent="onFileDragLeave"
+            @drop.prevent="onFileDrop"
+          >
+            <div class="file-dropzone-icon">📂</div>
+            <div class="file-dropzone-text">
+              <div class="file-dropzone-title">
+                Перетащите XML файл сюда
+              </div>
+              <div class="file-dropzone-subtitle">
+                или нажмите, чтобы выбрать файл
+              </div>
+              <div class="file-info" v-if="selectedFileName">
+                <span class="file-name">{{ selectedFileName }}</span>
+              </div>
+            </div>
+            <input
+              ref="fileInputRef"
+              type="file"
+              accept=".xml,text/xml"
+              class="file-input-hidden"
+              @change="onFileChange"
+            />
+          </div>
+          <div class="file-separator">
+            <span>или</span>
+          </div>
           <textarea
             v-model="xml"
             placeholder="Вставьте подписанный XML документ..."
@@ -99,6 +130,8 @@
 </template>
 
 <script setup>
+import { ref } from 'vue'
+
 const props = defineProps({
   verifyResult: {
     type: Object,
@@ -122,12 +155,166 @@ const xml = defineModel('xml', {
   default: ''
 })
 
+const fileInputRef = ref(null)
+const isFileDragOver = ref(false)
+const selectedFileName = ref('')
+
 const handleClose = () => {
   emit('close')
+  // Очищаем выбранный файл при закрытии
+  selectedFileName.value = ''
+  if (fileInputRef.value) {
+    fileInputRef.value.value = ''
+  }
 }
 
 const handleVerify = () => {
   emit('verify')
 }
+
+const triggerFileSelect = () => {
+  if (fileInputRef.value) {
+    fileInputRef.value.click()
+  }
+}
+
+const onFileDragOver = () => {
+  isFileDragOver.value = true
+}
+
+const onFileDragLeave = () => {
+  isFileDragOver.value = false
+}
+
+const onFileDrop = (event) => {
+  const files = event?.dataTransfer?.files
+  if (files && files[0]) {
+    loadFile(files[0])
+  }
+  isFileDragOver.value = false
+}
+
+const onFileChange = (event) => {
+  const files = event?.target?.files
+  if (files && files[0]) {
+    loadFile(files[0])
+  }
+}
+
+const loadFile = (file) => {
+  if (!file) {
+    return
+  }
+
+  // Проверяем тип файла
+  const isValidType = file.type === 'text/xml' || 
+                      file.type === 'application/xml' ||
+                      file.name.toLowerCase().endsWith('.xml') ||
+                      file.type === ''
+
+  if (!isValidType) {
+    alert('Пожалуйста, выберите XML файл')
+    return
+  }
+
+  selectedFileName.value = `${file.name} (${(file.size / 1024).toFixed(2)} KB)`
+
+  // Читаем файл как текст
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    const content = e.target?.result
+    if (typeof content === 'string') {
+      xml.value = content
+    }
+  }
+  reader.onerror = () => {
+    alert('Ошибка при чтении файла')
+    selectedFileName.value = ''
+  }
+  reader.readAsText(file, 'UTF-8')
+  }
 </script>
+
+<style scoped>
+.file-dropzone {
+  position: relative;
+  border: 2px dashed #4a4a4a;
+  border-radius: 8px;
+  padding: 1.25rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+  background: #252525;
+  transition: all 0.2s;
+  margin-bottom: 1rem;
+}
+
+.file-dropzone:hover {
+  border-color: #5a5a5a;
+  background: #2c2c2c;
+}
+
+.file-dropzone.is-drag-over {
+  border-color: #4a9eff;
+  background: #1f2a3a;
+  box-shadow: 0 0 0 2px rgba(74, 158, 255, 0.25);
+}
+
+.file-dropzone-icon {
+  font-size: 1.8rem;
+}
+
+.file-dropzone-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  flex: 1;
+}
+
+.file-dropzone-title {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: #ffffff;
+}
+
+.file-dropzone-subtitle {
+  font-size: 0.8rem;
+  color: #aaaaaa;
+}
+
+.file-info {
+  font-size: 0.85rem;
+  color: #cccccc;
+  margin-top: 0.5rem;
+}
+
+.file-name {
+  font-weight: 500;
+}
+
+.file-input-hidden {
+  display: none;
+}
+
+.file-separator {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  margin: 1rem 0;
+  color: #888888;
+  font-size: 0.85rem;
+}
+
+.file-separator::before,
+.file-separator::after {
+  content: '';
+  flex: 1;
+  border-bottom: 1px solid #3a3a3a;
+}
+
+.file-separator span {
+  padding: 0 1rem;
+}
+</style>
 

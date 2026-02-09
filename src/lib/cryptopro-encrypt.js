@@ -10,7 +10,10 @@ import { getCert, getCurrentCadesCert } from './cryptopro-certificates'
  */
 export async function encryptXml(xmlString, recipientCertificates, options = {}) {
   try {
-    if (!window.cadesplugin || typeof window.cadesplugin.CreateObjectAsync !== 'function') {
+    // Получаем ссылку на плагин согласно документации
+    const cadesplugin = window.cadesplugin
+    
+    if (!cadesplugin || typeof cadesplugin.CreateObjectAsync !== 'function') {
       throw new Error('CryptoPro плагин не доступен для шифрования')
     }
 
@@ -23,12 +26,12 @@ export async function encryptXml(xmlString, recipientCertificates, options = {})
     // Пробуем использовать CAdESCOM.EncryptedData для шифрования
     let encryptedDataObj
     try {
-      encryptedDataObj = await window.cadesplugin.CreateObjectAsync('CAdESCOM.EncryptedData')
+      encryptedDataObj = await cadesplugin.CreateObjectAsync('CAdESCOM.EncryptedData')
       console.log('CAdESCOM.EncryptedData создан успешно')
     } catch (e) {
       console.warn('Не удалось создать CAdESCOM.EncryptedData, пробуем SignedXML:', e)
       // Если EncryptedData недоступен, используем SignedXML
-      encryptedDataObj = await window.cadesplugin.CreateObjectAsync('CAdESCOM.SignedXML')
+      encryptedDataObj = await cadesplugin.CreateObjectAsync('CAdESCOM.SignedXML')
     }
     
     // Получаем коллекцию получателей
@@ -152,7 +155,10 @@ export async function encryptXml(xmlString, recipientCertificates, options = {})
  */
 export async function decryptXml(encryptedXMLString, certificate) {
   try {
-    if (!window.cadesplugin || typeof window.cadesplugin.CreateObjectAsync !== 'function') {
+    // Получаем ссылку на плагин согласно документации
+    const cadesplugin = window.cadesplugin
+    
+    if (!cadesplugin || typeof cadesplugin.CreateObjectAsync !== 'function') {
       throw new Error('CryptoPro плагин не доступен для расшифровки')
     }
 
@@ -163,7 +169,7 @@ export async function decryptXml(encryptedXMLString, certificate) {
     console.log('Начало расшифровки XML')
 
     // Создаем объект для расшифровки
-    const signedXmlObj = await window.cadesplugin.CreateObjectAsync('CAdESCOM.SignedXML')
+    const signedXmlObj = await cadesplugin.CreateObjectAsync('CAdESCOM.SignedXML')
     
     // Получаем сертификат для расшифровки
     const decryptCert = await getCurrentCadesCert(certificate.thumbprint)

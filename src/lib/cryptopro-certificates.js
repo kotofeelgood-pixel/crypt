@@ -31,11 +31,22 @@ export async function getCertificates(storeLocation = 'CurrentUser', storeName =
         const friendlyIssuerInfo = cert.friendlyIssuerInfo ? cert.friendlyIssuerInfo() : []
         const friendlyValidPeriod = cert.friendlyValidPeriod ? cert.friendlyValidPeriod() : null
         
-        // Извлекаем имя владельца
-        const ownerName = friendlySubjectInfo.find(el => el.value === 'Владелец')?.text || 
-                         friendlySubjectInfo.find(el => el.value === 'CN')?.text ||
-                         cert.subjectInfo ||
-                         'Неизвестно'
+        // Извлекаем имя владельца и очищаем от лишних кавычек
+        let ownerName = friendlySubjectInfo.find(el => el.value === 'Владелец')?.text || 
+                        friendlySubjectInfo.find(el => el.value === 'CN')?.text ||
+                        cert.subjectInfo ||
+                        'Неизвестно'
+        
+        // Очищаем имя от лишних кавычек (убираем двойные кавычки в начале и конце)
+        if (typeof ownerName === 'string') {
+          ownerName = ownerName.trim()
+          // Убираем двойные кавычки в начале и конце
+          if (ownerName.startsWith('"') && ownerName.endsWith('"')) {
+            ownerName = ownerName.slice(1, -1)
+          }
+          // Убираем повторяющиеся кавычки внутри строки
+          ownerName = ownerName.replace(/""/g, '"')
+        }
         
         // Извлекаем даты разными способами
         let validFrom = null
@@ -70,29 +81,43 @@ export async function getCertificates(storeLocation = 'CurrentUser', storeName =
           if (!validFrom && friendlyValidPeriod.from) {
             // Проверяем структуру с полями ddmmyy и hhmmss
             if (friendlyValidPeriod.from.ddmmyy) {
-              // Извлекаем строку ddmmyy
+              // Извлекаем строку ddmmyy (формат: "26/1/2026" или "26/01/2026")
               validFrom = friendlyValidPeriod.from.ddmmyy
             } else if (typeof friendlyValidPeriod.from === 'object' && friendlyValidPeriod.from !== null) {
-              // Если это объект без ddmmyy, сохраняем весь объект (formatDate обработает)
+              // Если это объект без ddmmyy, проверяем наличие date
+              if (friendlyValidPeriod.from.date) {
+                validFrom = friendlyValidPeriod.from.date
+              } else {
+                // Сохраняем весь объект (formatDate обработает)
+                validFrom = friendlyValidPeriod.from
+              }
+            } else if (typeof friendlyValidPeriod.from === 'string') {
               validFrom = friendlyValidPeriod.from
             } else {
               validFrom = friendlyValidPeriod.from.date || 
                          friendlyValidPeriod.from.text ||
-                         (typeof friendlyValidPeriod.from === 'string' ? friendlyValidPeriod.from : null)
+                         null
             }
           }
           if (!validTo && friendlyValidPeriod.to) {
             // Проверяем структуру с полями ddmmyy и hhmmss
             if (friendlyValidPeriod.to.ddmmyy) {
-              // Извлекаем строку ddmmyy
+              // Извлекаем строку ddmmyy (формат: "26/3/2026" или "26/03/2026")
               validTo = friendlyValidPeriod.to.ddmmyy
             } else if (typeof friendlyValidPeriod.to === 'object' && friendlyValidPeriod.to !== null) {
-              // Если это объект без ddmmyy, сохраняем весь объект (formatDate обработает)
+              // Если это объект без ddmmyy, проверяем наличие date
+              if (friendlyValidPeriod.to.date) {
+                validTo = friendlyValidPeriod.to.date
+              } else {
+                // Сохраняем весь объект (formatDate обработает)
+                validTo = friendlyValidPeriod.to
+              }
+            } else if (typeof friendlyValidPeriod.to === 'string') {
               validTo = friendlyValidPeriod.to
             } else {
               validTo = friendlyValidPeriod.to.date || 
                        friendlyValidPeriod.to.text ||
-                       (typeof friendlyValidPeriod.to === 'string' ? friendlyValidPeriod.to : null)
+                       null
             }
           }
           
@@ -161,10 +186,28 @@ export async function getCertificates(storeLocation = 'CurrentUser', storeName =
           }
         }
         
+        // Нормализуем даты - если это строки в формате "26/3/2026", преобразуем в Date для единообразия
+        if (validFrom && typeof validFrom === 'string' && validFrom.match(/^\d{1,2}\/\d{1,2}\/\d{4}$/)) {
+          try {
+            const [day, month, year] = validFrom.split('/')
+            validFrom = new Date(parseInt(year), parseInt(month) - 1, parseInt(day))
+          } catch (e) {
+            // Оставляем как есть, если не удалось преобразовать
+          }
+        }
+        if (validTo && typeof validTo === 'string' && validTo.match(/^\d{1,2}\/\d{1,2}\/\d{4}$/)) {
+          try {
+            const [day, month, year] = validTo.split('/')
+            validTo = new Date(parseInt(year), parseInt(month) - 1, parseInt(day))
+          } catch (e) {
+            // Оставляем как есть, если не удалось преобразовать
+          }
+        }
+        
         // Логируем структуру для отладки (только для первого сертификата)
         if (index === 0) {
           console.log('Структура friendlyValidPeriod:', friendlyValidPeriod)
-          console.log('Извлеченные даты:', { validFrom, validTo })
+          console.log('Извлеченные даты (после нормализации):', { validFrom, validTo })
         }
         
         return {

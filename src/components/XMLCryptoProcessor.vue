@@ -138,6 +138,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useCryptoPro } from '@/composables/useCryptoPro'
+import { downloadFile, signedFileName } from '@/tools'
 import AppHeader from './AppHeader.vue'
 import AppFooter from './AppFooter.vue'
 import CertificateSidebar from './CertificateSidebar.vue'
@@ -199,8 +200,19 @@ onMounted(async () => {
 })
 
 watch(certificates, (newCerts) => {
-  if (newCerts.length > 0 && selectedCertIndex.value < newCerts.length) {
-    selectCertificate(newCerts[selectedCertIndex.value])
+  if (newCerts.length > 0) {
+    // Если есть выбранный сертификат, проверяем его индекс
+    if (selectedCertificate.value) {
+      const currentIndex = newCerts.findIndex(cert => cert.thumbprint === selectedCertificate.value.thumbprint)
+      if (currentIndex >= 0) {
+        selectedCertIndex.value = currentIndex
+        return
+      }
+    }
+    // Если выбранного сертификата нет или он не найден, используем индекс из модели
+    if (selectedCertIndex.value < newCerts.length) {
+      selectCertificate(newCerts[selectedCertIndex.value])
+    }
   }
 }, { immediate: true })
 
@@ -220,7 +232,9 @@ const onCertificateChange = (index) => {
 
 const handleSign = async () => {
   try {
-    result.value = await signXMLDocument(xmlInput.value)
+    const signedXml = await signXMLDocument(xmlInput.value)
+    result.value = signedXml
+    downloadFile(signedXml, signedFileName('signed-document', 'xml'), 'application/xml')
   } catch (err) {
     console.error('Ошибка подписания:', err)
     result.value = `Ошибка подписания: ${err.message}`
@@ -243,6 +257,8 @@ const handleSignFile = async (file) => {
     // https://docs.cryptopro.ru/cades/plugin/plugin-samples/plugin-samples-fileapi)
     const signature = await signFileWithSelectedCertificate(file)
     result.value = signature
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'file'
+    downloadFile(signature, signedFileName(`${baseName}-signed`, 'sig'), 'application/octet-stream')
   } catch (err) {
     console.error('Ошибка подписания файла:', err)
     result.value = `Ошибка подписания файла: ${err.message || err}`
@@ -263,7 +279,9 @@ const handleSignXAdES = async () => {
     }
     
     console.log('Начало подписания XAdES...')
-    result.value = await signXMLWithXAdESFormat(xmlInput.value)
+    const signedXml = await signXMLWithXAdESFormat(xmlInput.value)
+    result.value = signedXml
+    downloadFile(signedXml, signedFileName('signed-xades', 'xml'), 'application/xml')
     console.log('Подписание XAdES завершено успешно')
   } catch (err) {
     console.error('Ошибка подписания XAdES:', err)

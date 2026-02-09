@@ -1,6 +1,33 @@
 import { getCurrentCadesCert } from './cryptopro-certificates'
 
 /**
+ * Нормализует подписанный XML перед проверкой:
+ * - убирает BOM и лишние пробелы/переводы строк в начале
+ * - обрезает любые данные после закрывающего тега корневого элемента (по умолчанию </Document>)
+ * @param {string} xml
+ * @param {string} [rootTag='Document']
+ * @returns {string}
+ */
+function normalizeSignedXml(xml, rootTag = 'Document') {
+  if (!xml || typeof xml !== 'string') {
+    return xml
+  }
+
+  // убираем BOM и пробелы/переводы строк в начале
+  let result = xml.replace(/^\uFEFF?[\s]*/u, '')
+
+  // обрезаем всё, что идёт после закрывающего тега корневого элемента
+  // ищем последний </Document> (или другой корневой тег), чтобы отрезать возможный "хвост"
+  const closeTagRegex = new RegExp(`([\\s\\S]*<\\/${rootTag}>)[\\s\\S]*$`, 'i')
+  const match = result.match(closeTagRegex)
+  if (match && match[1]) {
+    result = match[1]
+  }
+
+  return result
+}
+
+/**
  * Подписывает XML через CryptoPro плагин согласно официальной документации
  * https://docs.cryptopro.ru/cades/plugin/plugin-samples/plugin-samples-sign-xml
  * 
@@ -207,21 +234,27 @@ export async function signBase64(thumbprint, base64Data, type = 0) {
 export async function verifyXmlSignature(signedXMLString) {
   try {
     console.log('=== НАЧАЛО ПРОВЕРКИ ПОДПИСИ ===')
-    console.log('Длина XML:', signedXMLString.length)
-    console.log('Первые 500 символов XML:', signedXMLString.substring(0, 500))
+
+    // Нормализуем XML перед проверкой, чтобы убрать возможный "хвост"
+    const normalizedXml = normalizeSignedXml(signedXMLString, 'Document')
+
+    console.log('Длина XML (оригинал):', signedXMLString.length)
+    console.log('Длина XML (нормализованный):', normalizedXml.length)
+    console.log('Первые 500 символов XML (нормализованный):', normalizedXml.substring(0, 500))
+    console.log('Последние 300 символов XML (нормализованный):', normalizedXml.slice(-300))
     
     if (!window.cadesplugin || typeof window.cadesplugin.CreateObjectAsync !== 'function') {
       throw new Error('CryptoPro плагин не доступен для проверки подписи')
     }
     
     // Проверяем наличие подписи в XML перед началом проверки
-    if (!signedXMLString.includes('<Signature') && !signedXMLString.includes('Signature')) {
+    if (!normalizedXml.includes('<Signature') && !normalizedXml.includes('Signature')) {
       console.warn('⚠ В XML не найдено элементов Signature')
     }
 
     // Парсим XML для извлечения информации о подписях
     const parser = new DOMParser()
-    const xmlDoc = parser.parseFromString(signedXMLString, 'text/xml')
+    const xmlDoc = parser.parseFromString(normalizedXml, 'text/xml')
     console.log('✓ XML успешно распарсен')
     
     // Проверяем ошибки парсинга
@@ -290,7 +323,7 @@ export async function verifyXmlSignature(signedXMLString) {
         // ВАЖНО: При проверке подписанного XML не нужно устанавливать SignatureMethod/DigestMethod,
         // так как эти параметры уже содержатся в самой подписи
         try {
-          const setContentResult = signedXmlObj.propset_Content(signedXMLString)
+          const setContentResult = signedXmlObj.propset_Content(normalizedXml)
           if (setContentResult instanceof Promise) {
             await setContentResult
           }
@@ -378,7 +411,7 @@ export async function verifyXmlSignature(signedXMLString) {
             // Способ 1: Пробуем Verify с параметром XML
             try {
               console.log('Попытка Verify(XML)...')
-              const verifyResult = await signedXmlObj.Verify(signedXMLString)
+              const verifyResult = await signedXmlObj.Verify(normalizedXml)
               isValid = Boolean(verifyResult)
               console.log('✓ Verify(XML) вернул результат:', isValid)
             } catch (verifyParamError) {
@@ -388,7 +421,7 @@ export async function verifyXmlSignature(signedXMLString) {
               try {
                 if (typeof signedXmlObj.LoadXml === 'function') {
                   console.log('Попытка LoadXml + Verify()...')
-                  await signedXmlObj.LoadXml(signedXMLString)
+                  await signedXmlObj.LoadXml(normalizedXml)
                   console.log('✓ LoadXml выполнен успешно')
                   isValid = await signedXmlObj.Verify()
                   console.log('✓ Verify() после LoadXml вернул результат:', isValid)
@@ -559,38 +592,31 @@ export async function verifyXmlSignature(signedXMLString) {
         }
 
         if (!isValid && !verifyError) {
-          verifyError = 'Подпись недействительна. Возможные причины: данные изменены после подписания, проблема с сертификатом или цепочкой доверия.'
+          // Verify() вернул false, но CryptoPro не дал текст ошибки
+          verifyError = 'Verify() вернул false без текстового сообщения от CryptoPro.'
         }
         
       } catch (verifyErr) {
+        // Сохраняем «сырое» сообщение от CryptoPro для вывода пользователю
+        const rawMessage = verifyErr && verifyErr.message ? verifyErr.message : String(verifyErr)
+        console.error('Ошибка проверки подписи (CryptoPro, raw):', rawMessage)
+        console.error('Полный объект ошибки CryptoPro:', verifyErr)
+
         // Если ошибка возникла при получении информации о сертификате, но Verify() уже выполнился успешно,
-        // то подпись действительна, просто нет информации о сертификате
-        const errorMsg = String(verifyErr.message || verifyErr).toLowerCase()
+        // то подпись может быть действительна, просто нет информации о сертификате
+        const errorMsg = rawMessage.toLowerCase()
         
-        // Если это ошибка параметров при доступе к Signers/Certificate, но Verify() уже вернул результат
         if ((errorMsg.includes('parameter') || errorMsg.includes('0x80070057') || errorMsg.includes('incorrect')) && isValid) {
-          console.warn('Ошибка при получении информации о сертификате, но подпись действительна:', verifyErr.message)
-          verifyError = 'Подпись действительна, но не удалось получить информацию о сертификате: ' + verifyErr.message
+          console.warn('Ошибка при получении информации о сертификате, но подпись действительна:', rawMessage)
+          // здесь тоже возвращаем «сырой» ответ CryptoPro
+          verifyError = rawMessage
         } else {
           // Если это ошибка при самом Verify(), то подпись недействительна
           console.error('Ошибка проверки подписи:', verifyErr)
           isValid = false
-          verifyError = verifyErr.message || 'Ошибка при проверке подписи через CryptoPro плагин'
-        }
-        console.error('Ошибка проверки подписи:', verifyErr)
-        isValid = false
-        verifyError = verifyErr.message || 'Ошибка при проверке подписи через CryptoPro плагин'
-        
-        // Анализируем тип ошибки
-        const errorMessage = String(verifyErr.message || verifyErr).toLowerCase()
-        if (errorMessage.includes('content') && (errorMessage.includes('getter') || errorMessage.includes('readonly'))) {
-          verifyError = 'Свойство Content доступно только для чтения. Попробуйте обновить CryptoPro плагин до последней версии.'
-        } else if (errorMessage.includes('certificate') || errorMessage.includes('сертификат')) {
-          verifyError = 'Проблема с сертификатом: возможно, сертификат не найден или недействителен'
-        } else if (errorMessage.includes('signature') || errorMessage.includes('подпись')) {
-          verifyError = 'Проблема с подписью: возможно, данные были изменены после подписания'
-        } else if (errorMessage.includes('parse') || errorMessage.includes('парс')) {
-          verifyError = 'Ошибка парсинга XML: проверьте корректность формата документа'
+
+          // По умолчанию в результат возвращаем только оригинальное сообщение плагина
+          verifyError = rawMessage
         }
       }
 

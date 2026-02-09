@@ -32,7 +32,7 @@
         />
       </div>
       <button
-        class="btn-primary"
+        class="btn-primary "
         @click="handleSignClick"
         :disabled="!selectedFileName || !hasSelectedCertificate || isLoading"
       >
@@ -112,4 +112,10 @@ const handleSignClick = () => {
   }
 }
 </script>
+
+<style scoped>
+.file-dropzone {
+  margin-bottom: 2rem;
+}
+</style>
 

@@ -7,7 +7,7 @@
       </div>
       <div class="modal-body">
         <div class="modal-section">
-          <label class="modal-label">XML документ для проверки:</label>
+          <label class="modal-label">XML файл для проверки:</label>
           <div
             class="file-dropzone"
             :class="{ 'is-drag-over': isFileDragOver }"
@@ -35,18 +35,6 @@
               class="file-input-hidden"
               @change="onFileChange"
             />
-          </div>
-          <div class="file-separator">
-            <span>или</span>
-          </div>
-          <textarea
-            v-model="xml"
-            placeholder="Вставьте подписанный XML документ..."
-            class="modal-textarea"
-            rows="8"
-          ></textarea>
-          <div class="char-count" v-if="xml">
-            {{ xml.length }} символов
           </div>
         </div>
 
@@ -79,7 +67,7 @@
                   :key="index"
                   class="verify-signature-item"
                 >
-                  <h3>Подпись {{ sig.index }}</h3>
+                  <h3>Подпись {{ index + 1 }}</h3>
                   <div class="signature-details">
                     <div class="signature-detail">
                       <span class="detail-label">Статус:</span>
@@ -104,9 +92,38 @@
                         {{ sig.thumbprint }}
                       </span>
                     </div>
+                    <div v-if="sig.dssData?.signerCertificate" class="signature-detail">
+                      <span class="detail-label">Сертификат:</span>
+                      <button
+                        type="button"
+                        class="btn-download-cert"
+                        @click="handleDownloadCertificate(sig.dssData.signerCertificate, sig.thumbprint || sig.serialNumber)"
+                      >
+                        <span class="btn-download-icon">↓</span>
+                        <span>СКАЧАТЬ</span>
+                      </button>
+                    </div>
+                    <div v-if="sig.message && sig.message !== sig.error" class="signature-detail">
+                      <span class="detail-label">Сообщение:</span>
+                      <span class="detail-value">{{ sig.message }}</span>
+                    </div>
                     <div v-if="sig.error" class="signature-detail">
                       <span class="detail-label">Ошибка:</span>
                       <span class="verify-error">{{ sig.error }}</span>
+                    </div>
+                    <div v-if="sig.signatureType" class="signature-detail">
+                      <span class="detail-label">Тип подписи:</span>
+                      <span class="detail-value">{{ sig.signatureType }}</span>
+                    </div>
+                    <div v-if="sig.verificationTime" class="signature-detail">
+                      <span class="detail-label">Время проверки:</span>
+                      <span class="detail-value">{{ new Date(sig.verificationTime).toLocaleString('ru-RU') }}</span>
+                    </div>
+                    <div v-if="sig.notBefore && sig.notAfter" class="signature-detail">
+                      <span class="detail-label">Срок действия сертификата:</span>
+                      <span class="detail-value">
+                        {{ sig.notBefore }} — {{ sig.notAfter }}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -118,9 +135,19 @@
       <div class="modal-footer">
         <button class="btn-secondary" @click="handleClose">Закрыть</button>
         <button
+          v-if="verifyResult && !verifyResult.error"
+          type="button"
+          class="btn-report"
+          :disabled="isReportLoading"
+          @click="handleDownloadReport"
+        >
+          <span class="btn-report-icon">↓</span>
+          <span>ФАЙЛ ОТЧЕТА</span>
+        </button>
+        <button
           class="btn-primary"
           @click="handleVerify"
-          :disabled="!xml || xml.trim() === '' || isLoading"
+          :disabled="!selectedFileName || isLoading"
         >
           Проверить подпись
         </button>
@@ -131,6 +158,7 @@
 
 <script setup>
 import { ref } from 'vue'
+import { getReportFile, downloadCertificate } from '@/services/dss-api'
 
 const props = defineProps({
   verifyResult: {
@@ -158,18 +186,56 @@ const xml = defineModel('xml', {
 const fileInputRef = ref(null)
 const isFileDragOver = ref(false)
 const selectedFileName = ref('')
+const isReportLoading = ref(false)
 
 const handleClose = () => {
   emit('close')
-  // Очищаем выбранный файл при закрытии
+  // Очищаем выбранный файл и XML при закрытии
   selectedFileName.value = ''
+  xml.value = ''
   if (fileInputRef.value) {
     fileInputRef.value.value = ''
   }
 }
 
 const handleVerify = () => {
-  emit('verify')
+  emit('verify', { method: 'dss-api' })
+}
+
+const handleDownloadReport = async () => {
+  if (isReportLoading.value) return
+  isReportLoading.value = true
+  try {
+    const { blob, filename } = await getReportFile()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.style.display = 'none'
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+  } catch (err) {
+    console.error('Ошибка загрузки отчёта:', err)
+    alert(`Не удалось загрузить отчёт: ${err.message}`)
+  } finally {
+    isReportLoading.value = false
+  }
+}
+
+const handleDownloadCertificate = (base64Certificate, identifier) => {
+  try {
+    // Формируем имя файла на основе отпечатка или серийного номера
+    const filename = identifier 
+      ? `certificate_${identifier.substring(0, 16)}.cer`
+      : 'certificate.cer'
+    
+    downloadCertificate(base64Certificate, filename)
+  } catch (err) {
+    console.error('Ошибка скачивания сертификата:', err)
+    alert(`Не удалось скачать сертификат: ${err.message}`)
+  }
 }
 
 const triggerFileSelect = () => {
@@ -297,24 +363,62 @@ const loadFile = (file) => {
   display: none;
 }
 
-.file-separator {
-  display: flex;
+.btn-report {
+  display: inline-flex;
   align-items: center;
-  text-align: center;
-  margin: 1rem 0;
-  color: #888888;
-  font-size: 0.85rem;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #888;
+  background: #3a3a3a;
+  border: 1px solid #4a4a4a;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
 }
 
-.file-separator::before,
-.file-separator::after {
-  content: '';
-  flex: 1;
-  border-bottom: 1px solid #3a3a3a;
+.btn-report:hover:not(:disabled) {
+  background: #454545;
+  color: #ccc;
 }
 
-.file-separator span {
-  padding: 0 1rem;
+.btn-report:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-report-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.btn-download-cert {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #4a9eff;
+  background: transparent;
+  border: 1px solid #4a9eff;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-download-cert:hover {
+  background: rgba(74, 158, 255, 0.1);
+  color: #5aaeff;
+  border-color: #5aaeff;
+}
+
+.btn-download-icon {
+  font-size: 1rem;
+  line-height: 1;
 }
 </style>
 

@@ -199,13 +199,17 @@ export function useCryptoPro() {
 
   /**
    * Проверка подписи XML документа
+   * @param {string} signedXMLString - Подписанный XML документ
+   * @param {Object} options - Опции проверки
+   * @param {string} options.method - Метод проверки: 'local' (по умолчанию) или 'dss-api'
+   * @param {string} options.filename - Имя файла для DSS API
    */
-  const verifyXMLSignature = async (signedXMLString) => {
+  const verifyXMLSignature = async (signedXMLString, options = {}) => {
     try {
       isLoading.value = true
       error.value = null
 
-      const result = await verifyXMLSignatureService(signedXMLString)
+      const result = await verifyXMLSignatureService(signedXMLString, options)
       return result
     } catch (err) {
       error.value = err.message || 'Ошибка проверки подписи'

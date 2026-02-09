@@ -5,6 +5,7 @@
  */
 
 import { signXml, verifyXmlSignature } from '@/lib/cryptopro-sign'
+import { verifyXMLSignatureViaDSS } from './dss-api'
 
 /**
  * Подписывает XML документ через crypto-pro-cadesplugin
@@ -36,18 +37,31 @@ export async function signXML(xmlString, certificate, options = {}) {
  * Проверяет подпись XML документа.
  *
  * @param {string} signedXMLString - Подписанный XML документ
+ * @param {Object} options - Опции проверки
+ * @param {string} options.method - Метод проверки: 'local' (по умолчанию) или 'dss-api'
+ * @param {string} options.filename - Имя файла для DSS API (по умолчанию 'signed-document.xml')
  * @returns {Promise<Object>} - Результат проверки с информацией о подписях
  */
-export async function verifyXMLSignature(signedXMLString) {
+export async function verifyXMLSignature(signedXMLString, options = {}) {
   try {
     if (!signedXMLString || typeof signedXMLString !== 'string') {
       throw new Error('Необходимо указать подписанный XML документ')
     }
 
-    // Локальная проверка через CryptoPro плагин (см. документацию:
-    // https://docs.cryptopro.ru/cades/plugin/plugin-activation)
-    const result = await verifyXmlSignature(signedXMLString)
-    return result
+    const method = options.method || 'local'
+
+    if (method === 'dss-api') {
+      // Проверка через облачный сервис CryptoPro DSS
+      console.log('Проверка подписи через DSS API...')
+      const filename = options.filename || 'signed-document.xml'
+      const result = await verifyXMLSignatureViaDSS(signedXMLString, filename, options)
+      return result
+    } else {
+      // Локальная проверка через CryptoPro плагин (см. документацию:
+      // https://docs.cryptopro.ru/cades/plugin/plugin-activation)
+      const result = await verifyXmlSignature(signedXMLString)
+      return result
+    }
   } catch (error) {
     console.error('Ошибка проверки подписи XML:', error)
     throw new Error(`Не удалось проверить подпись XML: ${error.message}`)

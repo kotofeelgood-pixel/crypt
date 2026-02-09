@@ -303,15 +303,22 @@ const closeVerifyModal = () => {
   verifyResult.value = null
 }
 
-const handleVerifyInModal = async () => {
+const handleVerifyInModal = async (options = {}) => {
   try {
     if (!verifyXmlInput.value || verifyXmlInput.value.trim() === '') {
       verifyResult.value = { error: 'Поле XML документ пустое' }
       return
     }
     
-    console.log('Начало проверки подписи в модальном окне...')
-    const verificationResult = await verifyXMLSignature(verifyXmlInput.value)
+    const method = options.method || 'local'
+    console.log(`Начало проверки подписи в модальном окне (метод: ${method})...`)
+    
+    const verificationOptions = {
+      method,
+      filename: 'signed-document.xml'
+    }
+    
+    const verificationResult = await verifyXMLSignature(verifyXmlInput.value, verificationOptions)
     console.log('Результат проверки:', verificationResult)
     
     verifyResult.value = verificationResult

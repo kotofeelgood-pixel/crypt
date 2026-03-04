@@ -1,0 +1,58 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Header/>
+  <soap:Body>
+    <ns0:SendRequestRequest xmlns="urn://x-artefacts-smev-gov-ru/services/message-exchange/types/basic/1.2"
+      xmlns:ns0="urn://x-artefacts-smev-gov-ru/services/message-exchange/types/1.2">
+      <ns0:SenderProvidedRequestData Id="K_45275501-818a-4f06-b1cb-4cd290b87606">
+        <ns0:MessageID>968a774c-e19c-11f0-8740-07f211b517e5</ns0:MessageID>
+        <MessagePrimaryContent>
+          <ns1:ImportChargesRequest xmlns:ns1="urn://roskazna.ru/gisgmp/xsd/services/import-charges/2.6.0"
+            xmlns:ns2="http://roskazna.ru/gisgmp/xsd/Package/2.6.0"
+            xmlns:ns3="http://roskazna.ru/gisgmp/xsd/Organization/2.6.0"
+            xmlns:ns4="http://roskazna.ru/gisgmp/xsd/Common/2.6.0"
+            xmlns:ns5="http://roskazna.ru/gisgmp/xsd/Charge/2.6.0" Id="K_47727071-f75d-4f9f-9d6c-9b14dfb0a2aa" senderIdentifier="30cd0d" senderRole="2" timestamp="2023-07-10T14:17:20.471+03:00">
+            <ns2:ChargesPackage>
+              <ns2:ImportedCharge Id="K_d4e0befa-3ad9-4a9e-b433-17a2d00079df" billDate="2025-12-25T10:00:06.010+03:00" kbk="81611601072019000140" oktmo="03701000" originatorId="002748" purpose="Штраф за нарушение 44-ФЗ в соответствии с постановлением № 558 от 1+6 декабря 2025 г." supplierBillID="0001005600000161220255588" totalAmount="1000000">
+                <ns3:Payee inn="2308120720" kpp="230801001" name="Министерство экономики Краснодарского края">
+                  <ns4:OrgAccount accountNumber="03100643000000011800">
+                    <ns4:Bank bik="010349101" correspondentBankAccount="40102810945370000010" name="Южное ГУ Банка России/УФК по Краснодарскому краю г. Краснодар"/>
+                  </ns4:OrgAccount>
+                </ns3:Payee>
+                <ns5:Payer payerIdentifier="1010000000000324882261" payerName="Шугаев М.В."/>
+                <ns5:BudgetIndex paytReason="0" status="24" taxDocDate="0" taxDocNumber="0" taxPeriod="0"/>
+                <ns7:DiscountSize xmlns:ns7="http://roskazna.ru/gisgmp/xsd/Common/2.6.0">
+                  <ns7:Value>50</ns7:Value>
+                  <ns7:Expiry>2026-01-05</ns7:Expiry>
+                </ns7:DiscountSize>
+              </ns2:ImportedCharge>
+            </ns2:ChargesPackage>
+          </ns1:ImportChargesRequest>
+        </MessagePrimaryContent>
+        <PersonalSignature xmlns="urn://x-artefacts-smev-gov-ru/services/message-exchange/types/1.2">
+          <ns1:Signature xmlns:ns1="http://www.w3.org/2000/09/xmldsig#"
+            xmlns="http://www.w3.org/2000/09/xmldsig#" Id="Signature1-d0b5e4359-eee8-34a1-9cfa-fb48f4a2cbb"
+            xmlns:ds="http://www.w3.org/2000/09/xmldsig#">
+            <SignedInfo>
+              <CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
+              <SignatureMethod Algorithm="urn:ietf:params:xml:ns:cpxmlsec:algorithms:gostr34102012-gostr34112012-256"/>
+              <Reference URI="">
+                <Transforms>
+                  <Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/>
+                  <Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
+                </Transforms>
+                <DigestMethod Algorithm="urn:ietf:params:xml:ns:cpxmlsec:algorithms:gostr34112012-256"/>
+                <DigestValue>pK8ik5ZtH/j1KplfP9IIKfyTszpgLGOFhROa6VfppUE=</DigestValue>
+              </Reference>
+            </SignedInfo>
+            <SignatureValue>LMqzU+O6DbfStzX8y86EJRP4GfynwzGR2mFzfT7P7U1gGomBVAocPXMa57oSbDih BdTezZyx/vI+kbcjStX1Eg==</SignatureValue>
+            <KeyInfo>
+              <X509Data>
+                <X509Certificate>MIIDyjCCA3egAwIBAgITEgBpukUyDLds70orcAADAGm6RTAKBggqhQMHAQEDAjB/ MSMwIQYJKoZIhvcNAQkBFhRzdXBwb3J0QGNyeXB0b3Byby5ydTELMAkGA1UEBhMC UlUxDzANBgNVBAcTBk1vc2NvdzEXMBUGA1UEChMOQ1JZUFRPLVBSTyBMTEMxITAf BgNVBAMTGENSWVBUTy1QUk8gVGVzdCBDZW50ZXIgMjAeFw0yNjAxMjYxMTE5MzZa Fw0yNjAzMjYxMTI5MzZaMIHLMSkwJwYJKoZIhvcNAQkBFhprb3RvZmVlbGdvb2Qt ZGV2QHlhbmRleC5ydTEVMBMGA1UEAwwM0JLQuNC60YLQvtGAMR0wGwYDVQQLDBTQ oNCw0LfRgNCw0LHQvtGC0LrQsDEZMBcGA1UECgwQ0KLQtdGB0YLQvtCy0LDRjzEb MBkGA1UEBwwS0JrRgNCw0YHQvdC+0LTQsNGAMSMwIQYDVQQIDBrQmtGA0LDRgdC9 0L7QtNCw0YDRgdC60LjQuTELMAkGA1UEBhMCUlUwZjAfBggqhQMHAQEBATATBgcq hQMCAiQABggqhQMHAQECAgNDAARA9jydjOeGtUHZqrjp0TWBnnNYEkywO/Gr/+Dw hxY7Py0OFJ9su4zgQPQ0sJzeq8FhK/AyrX+T4ispeDVk5wQp4aOCAXYwggFyMA4G A1UdDwEB/wQEAwIE8DATBgNVHSUEDDAKBggrBgEFBQcDAjAdBgNVHQ4EFgQUUsfK XVkW04UXTF6aGeKxwAknoCkwHwYDVR0jBBgwFoAUB0yQBBSqk5CeBDabzCeVpiXY uVAwXAYDVR0fBFUwUzBRoE+gTYZLaHR0cDovL3Rlc3RjYS5jcnlwdG9wcm8ucnUv Q2VydEVucm9sbC9DUllQVE8tUFJPJTIwVGVzdCUyMENlbnRlciUyMDIoMykuY3Js MIGsBggrBgEFBQcBAQSBnzCBnDBkBggrBgEFBQcwAoZYaHR0cDovL3Rlc3RjYS5j cnlwdG9wcm8ucnUvQ2VydEVucm9sbC90ZXN0LWNhLTIwMTRfQ1JZUFRPLVBSTyUy MFRlc3QlMjBDZW50ZXIlMjAyKDMpLmNydDA0BggrBgEFBQcwAYYoaHR0cDovL3Rl c3RjYS5jcnlwdG9wcm8ucnUvb2NzcC9vY3NwLnNyZjAKBggqhQMHAQEDAgNBAF86 k3/54YXMuCi/0GMEL2GQkOcWeEDGL8B6H/um72kJ6CKqfkpQIIlt4q5cMlDfWQ71 2iG93HFLlYXeiyOcHCk=</X509Certificate>
+              </X509Data>
+            </KeyInfo>
+          </ns1:Signature>
+        </PersonalSignature>
+      </ns0:SenderProvidedRequestData>
+    </ns0:SendRequestRequest>
+  </soap:Body>
+</soap:Envelope>

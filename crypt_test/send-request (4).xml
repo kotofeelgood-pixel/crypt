@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Header/>
+  <soap:Body>
+    <ns0:SendRequestRequest xmlns:ns0="urn://x-artefacts-smev-gov-ru/services/message-exchange/types/1.2"
+      xmlns="urn://x-artefacts-smev-gov-ru/services/message-exchange/types/basic/1.2">
+      <ns0:SenderProvidedRequestData Id="K_45275501-818a-4f06-b1cb-4cd290b87606">
+        <ns0:MessageID>4a910cca-13d3-11f1-915d-005056a95901</ns0:MessageID>
+        <MessagePrimaryContent>
+          <ns1:ImportChargesRequest Id="K_47727071-f75d-4f9f-9d6c-9b14dfb0a2aa" senderIdentifier="30cd0d" senderRole="2" timestamp="2026-02-27T14:56:03+03:00"
+            xmlns:ns1="urn://roskazna.ru/gisgmp/xsd/services/import-charges/2.6.0"
+            xmlns:ns2="http://roskazna.ru/gisgmp/xsd/Package/2.6.0"
+            xmlns:ns3="http://roskazna.ru/gisgmp/xsd/Organization/2.6.0"
+            xmlns:ns4="http://roskazna.ru/gisgmp/xsd/Common/2.6.0"
+            xmlns:ns5="http://roskazna.ru/gisgmp/xsd/Charge/2.6.0">
+            <ns2:ChargesPackage>
+              <ns2:ImportedCharge Id="K_d4e0befa-3ad9-4a9e-b433-17a2d00079df" billDate="2026-02-27T14:56:03+03:00" kbk="90211109080040000120" oktmo="03701000" originatorId="30d1a5" purpose="плата за размещение НТО" supplierBillID="0319939700027022026123459" totalAmount="100">
+                <ns3:Payee inn="2310032246" kpp="231001001" name="Администрация муниципального образования город Краснодар">
+                  <ns4:OrgAccount accountNumber="03100643000000011800">
+                    <ns4:Bank bik="010349101" correspondentBankAccount="40102810945370000010" name="Южное ГУ Банка России по Краснодарскому краю, г. Краснодар"/>
+                  </ns4:OrgAccount>
+                </ns3:Payee>
+                <ns5:Payer payerIdentifier="2002308154864230801001" payerName="ОБЩЕСТВО С ОГРАНИЧЕННОЙ ОТВЕТСТВЕННОСТЬЮ КУБАНЬКОМ"/>
+                <ns5:BudgetIndex paytReason="0" status="24" taxDocDate="0" taxDocNumber="0" taxPeriod="0"/>
+              </ns2:ImportedCharge>
+            </ns2:ChargesPackage>
+          </ns1:ImportChargesRequest>
+        </MessagePrimaryContent>
+        <PersonalSignature xmlns="urn://x-artefacts-smev-gov-ru/services/message-exchange/types/1.2">
+          <ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#" Id="c243a525-200c-4e8b-a8fe-29969cccdbec">
+            <ds:SignedInfo>
+              <ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
+              <ds:SignatureMethod Algorithm="urn:ietf:params:xml:ns:cpxmlsec:algorithms:gostr34102012-gostr34112012-256"/>
+              <ds:Reference URI="#K_d4e0befa-3ad9-4a9e-b433-17a2d00079df">
+                <ds:Transforms>
+                  <ds:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
+                  <ds:Transform Algorithm="urn://smev-gov-ru/xmldsig/transform"/>
+                </ds:Transforms>
+                <ds:DigestMethod Algorithm="urn:ietf:params:xml:ns:cpxmlsec:algorithms:gostr34112012-256"/>
+                <ds:DigestValue>vxlTpfVpAvqJf2uqHOEe+Z5mra4u1RS0z1fKztzmtDA=</ds:DigestValue>
+              </ds:Reference>
+            </ds:SignedInfo>
+            <ds:SignatureValue>uGjozDKunlUumMaug+wDAXN1meaTKM/64dwKcA+I9P6sFU/cAU7CqU5dnPh5tJ1uGApPmPHbgesX6QmpqUan/g==</ds:SignatureValue>
+            <ds:KeyInfo>
+              <ds:X509Data>
+                <ds:X509Certificate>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</ds:X509Certificate>
+              </ds:X509Data>
+            </ds:KeyInfo>
+          </ds:Signature>
+        </PersonalSignature>
+      </ns0:SenderProvidedRequestData>
+    </ns0:SendRequestRequest>
+  </soap:Body>
+</soap:Envelope>

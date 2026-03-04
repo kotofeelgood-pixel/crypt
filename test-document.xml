@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document>
+  <Header>
+    <DocumentId>TEST-2026-001</DocumentId>
+    <Date>2026-01-26</Date>
+    <Title>Тестовый документ для подписания</Title>
+  </Header>
+  <Content>
+    <Section>
+      <Paragraph>Это тестовый XML документ, предназначенный для проверки функциональности подписания.</Paragraph>
+      <Paragraph>Документ содержит простую структуру с несколькими элементами.</Paragraph>
+    </Section>
+    <Data>
+      <Item id="1">
+        <Name>Элемент 1</Name>
+        <Value>Значение 1</Value>
+      </Item>
+      <Item id="2">
+        <Name>Элемент 2</Name>
+        <Value>Значение 2</Value>
+      </Item>
+    </Data>
+  </Content>
+  <Footer>
+    <Created>2026-01-26T15:00:00</Created>
+    <Version>1.0</Version>
+  </Footer>
+</Document>

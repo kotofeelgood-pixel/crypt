@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Header/>
+  <soap:Body>
+    <ns0:SendRequestRequest xmlns:ns0="urn://x-artefacts-smev-gov-ru/services/message-exchange/types/1.2"
+      xmlns="urn://x-artefacts-smev-gov-ru/services/message-exchange/types/basic/1.2">
+      <ns0:SenderProvidedRequestData Id="K_45275501-818a-4f06-b1cb-4cd290b87606">
+        <ns0:MessageID>968a774c-e19c-11f0-8740-07f211b517e5</ns0:MessageID>
+        <MessagePrimaryContent>
+          <ns1:ImportChargesRequest xmlns:ns1="urn://roskazna.ru/gisgmp/xsd/services/import-charges/2.6.0"
+            xmlns:ns2="http://roskazna.ru/gisgmp/xsd/Package/2.6.0"
+            xmlns:ns3="http://roskazna.ru/gisgmp/xsd/Organization/2.6.0"
+            xmlns:ns4="http://roskazna.ru/gisgmp/xsd/Common/2.6.0"
+            xmlns:ns5="http://roskazna.ru/gisgmp/xsd/Charge/2.6.0" Id="K_47727071-f75d-4f9f-9d6c-9b14dfb0a2aa" senderIdentifier="30cd0d" senderRole="2" timestamp="2023-07-10T14:17:20.471+03:00">
+            <ns2:ChargesPackage>
+              <ns2:ImportedCharge Id="K_d4e0befa-3ad9-4a9e-b433-17a2d00079df" billDate="2025-12-25T10:00:06.010+03:00" kbk="81611601072019000140" oktmo="03701000" originatorId="002748" purpose="Штраф за нарушение 44-ФЗ в соответствии с постановлением № 558 от 1+6 декабря 2025 г." supplierBillID="0001005600000161220255588" totalAmount="1000000">
+                <ns3:Payee inn="2308120720" kpp="230801001" name="Министерство экономики Краснодарского края">
+                  <ns4:OrgAccount accountNumber="03100643000000011800">
+                    <ns4:Bank bik="010349101" correspondentBankAccount="40102810945370000010" name="Южное ГУ Банка России/УФК по Краснодарскому краю г. Краснодар"/>
+                  </ns4:OrgAccount>
+                </ns3:Payee>
+                <ns5:Payer payerIdentifier="1010000000000324882261" payerName="Шугаев М.В."/>
+                <ns5:BudgetIndex paytReason="0" status="24" taxDocDate="0" taxDocNumber="0" taxPeriod="0"/>
+                <ns7:DiscountSize xmlns:ns7="http://roskazna.ru/gisgmp/xsd/Common/2.6.0">
+                  <ns7:Value>50</ns7:Value>
+                  <ns7:Expiry>2026-01-05</ns7:Expiry>
+                </ns7:DiscountSize>
+              </ns2:ImportedCharge>
+            </ns2:ChargesPackage>
+          </ns1:ImportChargesRequest>
+        </MessagePrimaryContent>
+        <PersonalSignature xmlns="urn://x-artefacts-smev-gov-ru/services/message-exchange/types/1.2">
+          <ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#" Id="c243a525-200c-4e8b-a8fe-29969cccdbec">
+            <ds:SignedInfo>
+              <ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
+              <ds:SignatureMethod Algorithm="urn:ietf:params:xml:ns:cpxmlsec:algorithms:gostr34102012-gostr34112012-256"/>
+              <ds:Reference URI="#K_d4e0befa-3ad9-4a9e-b433-17a2d00079df">
+                <ds:Transforms>
+                  <ds:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
+                  <ds:Transform Algorithm="urn://smev-gov-ru/xmldsig/transform"/>
+                </ds:Transforms>
+                <ds:DigestMethod Algorithm="urn:ietf:params:xml:ns:cpxmlsec:algorithms:gostr34112012-256"/>
+                <ds:DigestValue>9nvyPsQ0NvaDQQxE1xC2VALL3tz5eU1YjiBxG6IMLfA=</ds:DigestValue>
+              </ds:Reference>
+            </ds:SignedInfo>
+            <ds:SignatureValue>RX1rADAQ7hmKGn9HiXLPSOs7KxwMdOM70z9bfmHnuWarQm4onDNmbkAQCWJo+tKcXQWY+3JKfZDxY7oVozY2Fg==</ds:SignatureValue>
+            <ds:KeyInfo>
+              <ds:X509Data>
+                <ds:X509Certificate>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</ds:X509Certificate>
+                <ds:X509SubjectName>CN=Селиверстова Татьяна Борисовна,2.5.4.4=#0c18d0a1d0b5d0bbd0b8d0b2d0b5d180d181d182d0bed0b2d0b0,2.5.4.42=#0c21d0a2d0b0d182d18cd18fd0bdd0b020d091d0bed180d0b8d181d0bed0b2d0bdd0b0,1.2.840.113549.1.9.1=#161465636f6e6f6d79406b7261736e6f6461722e7275,1.2.643.3.131.1.1=#120c323331353535363730303934,1.2.643.100.3=#120b3033333032313639393033,O=МИНИСТЕРСТВО ЭКОНОМИКИ КРАСНОДАРСКОГО КРАЯ,2.5.4.12=#0c52d093d0bbd0b0d0b2d0bdd18bd0b920d0bad0bed0bdd181d183d0bbd18cd182d0b0d0bdd18220d0bed182d0b4d0b5d0bbd0b020d0bad0bed0bdd182d180d0bed0bbd18f20d0b7d0b0d0bad183d0bfd0bed0ba,L=Краснодар,ST=Краснодарский край,C=RU</ds:X509SubjectName>
+              </ds:X509Data>
+            </ds:KeyInfo>
+          </ds:Signature>
+        </PersonalSignature>
+      </ns0:SenderProvidedRequestData>
+    </ns0:SendRequestRequest>
+  </soap:Body>
+</soap:Envelope>

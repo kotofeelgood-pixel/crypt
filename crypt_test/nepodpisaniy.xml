@@ -1,0 +1,35 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Header/>
+  <soap:Body>
+    <ns0:SendRequestRequest xmlns="urn://x-artefacts-smev-gov-ru/services/message-exchange/types/basic/1.2"
+      xmlns:ns0="urn://x-artefacts-smev-gov-ru/services/message-exchange/types/1.2">
+      <ns0:SenderProvidedRequestData Id="K_45275501-818a-4f06-b1cb-4cd290b87606">
+        <ns0:MessageID>968a774c-e19c-11f0-8740-07f211b517e5</ns0:MessageID>
+        <MessagePrimaryContent>
+          <ns1:ImportChargesRequest Id="K_47727071-f75d-4f9f-9d6c-9b14dfb0a2aa" senderIdentifier="30cd0d" senderRole="2" timestamp="2023-07-10T14:17:20.471+03:00"
+            xmlns:ns1="urn://roskazna.ru/gisgmp/xsd/services/import-charges/2.6.0"
+            xmlns:ns2="http://roskazna.ru/gisgmp/xsd/Package/2.6.0"
+            xmlns:ns3="http://roskazna.ru/gisgmp/xsd/Organization/2.6.0"
+            xmlns:ns4="http://roskazna.ru/gisgmp/xsd/Common/2.6.0"
+            xmlns:ns5="http://roskazna.ru/gisgmp/xsd/Charge/2.6.0">
+            <ns2:ChargesPackage>
+              <ns2:ImportedCharge Id="K_d4e0befa-3ad9-4a9e-b433-17a2d00079df" billDate="2025-12-25T10:00:06.010+03:00" kbk="81611601072019000140" oktmo="03701000" originatorId="002748" purpose="Штраф за нарушение 44-ФЗ в соответствии с постановлением № 558 от 1+6 декабря 2025 г." supplierBillID="0001005600000161220255588" totalAmount="1000000">
+                <ns3:Payee inn="2308120720" kpp="230801001" name="Министерство экономики Краснодарского края">
+                  <ns4:OrgAccount accountNumber="03100643000000011800">
+                    <ns4:Bank bik="010349101" correspondentBankAccount="40102810945370000010" name="Южное ГУ Банка России/УФК по Краснодарскому краю г. Краснодар"/>
+                  </ns4:OrgAccount>
+                </ns3:Payee>
+                <ns5:Payer payerIdentifier="1010000000000324882261" payerName="Шугаев М.В."/>
+                <ns5:BudgetIndex paytReason="0" status="24" taxDocDate="0" taxDocNumber="0" taxPeriod="0"/>
+                <ns7:DiscountSize xmlns:ns7="http://roskazna.ru/gisgmp/xsd/Common/2.6.0">
+                  <ns7:Value>50</ns7:Value>
+                  <ns7:Expiry>2026-01-05</ns7:Expiry>
+                </ns7:DiscountSize>
+              </ns2:ImportedCharge>
+            </ns2:ChargesPackage>
+          </ns1:ImportChargesRequest>
+        </MessagePrimaryContent>
+      </ns0:SenderProvidedRequestData>
+    </ns0:SendRequestRequest>
+  </soap:Body>
+</soap:Envelope>
